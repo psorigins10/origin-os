@@ -112,39 +112,33 @@ Implemented components include:
 - COM1 serial driver with polling-based transmission
 - QEMU and GDB kernel debugging workflow
 
-## Documentation
+Read [DOCUMENTAION](docs//README.md) for more information.
 
-### Boot
+Want to contibute? Read [How to contribute?](CONTRIBUTING.md)
 
-- [Boot Documentation](docs/boot/README.md)
-- [Boot Process](docs/boot/architecture/boot-process.md)
-- [Boot Protocol](docs/boot/architecture/boot-protocol.md)
-- [UEFI](docs/boot/uefi/uefi.md)
-- [Memory Map](docs/boot/uefi/memory-map.md)
+## Screenshorts from QEMU
 
-### Console
+### Kernel Boot
+![KernelBoot](docs/screenshots/BootIntoKernel.png)
 
-- [Console Overview](docs/design/console/README.md)
-- [Console Architecture](docs/design/console/architecture.md)
-- [Console Rendering](docs/design/console/rendering.md)
-- [Console API](docs/design/console/api.md)
-
-### Serial Driver
-
-- [Serial Driver Overview](docs/architecture/drivers/serial/README.md)
-- [Serial Driver Architecture](docs/architecture/drivers/serial/architecture.md)
-- [Serial Driver API](docs/architecture/drivers/serial/api.md)
-- [Serial Driver Testing](docs/architecture/drivers/serial/testing.md)
-
-### Development and Debugging
-
-- [Build System](docs/boot/development/build-system.md)
-- [Testing](docs/boot/development/testing.md)
-- [Kernel Debugging](docs/boot/development/debugging.md)
+### Memory Map Acquired
+![Memory Map](docs/screenshots/MemoryMap.png)
 
 ## Development Status
 
 ORIGIN OS is under active development. Implemented functionality, architectural design, research, and planned work are documented separately. Components listed as planned or under research should not be considered implemented.
+
+## Achievements
+### Milestone: First Successful Boots on Real Hardware
+
+The kernel has successfully booted on two separate physical machines:
+
+| Hardware | CPU Vendor | Manufacturer |
+|---|---|---|
+| Machine 1 | Intel | Lenovo |
+| Machine 2 | AMD | ASUS |
+
+Successfully tested on real hardware from different manufacturers and with CPUs from both Intel and AMD.
 
 ## License
 
