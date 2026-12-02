@@ -54,6 +54,24 @@ make run
 
 QEMU uses OVMF to provide the UEFI firmware environment. Serial output is redirected to the host terminal.
 
+## Create a Bare-Metal USB
+
+After building Origin OS with `make`, you can prepare a physical UEFI USB drive using the cross-platform Python USB creator:
+
+Windows (run an elevated terminal):
+
+```powershell
+python tools/usb-creator/origin_usb.py
+```
+
+Linux:
+
+```sh
+sudo python3 tools/usb-creator/origin_usb.py
+```
+
+**The selected USB drive will be erased.** The creator asks you to confirm the selected disk before formatting it. See [USB Creator documentation](tools/usb-creator/README.md) for requirements and details.
+
 ## Kernel Debugging
 
 ORIGIN OS supports source-level kernel debugging with GDB and QEMU.
