@@ -53,6 +53,7 @@ KERNEL_LINKER_SCRIPT := kernel/linker.ld
 
 BOOT_SRCS := \
 	bootloader/src/main.c \
+	bootloader/src/console/boot_menu.c \
 	bootloader/src/console/console.c \
 	bootloader/src/memory/memory_map.c \
 	bootloader/src/memory/memory_map_dump.c \
