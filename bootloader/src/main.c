@@ -1,5 +1,5 @@
 #include <origin/boot/boot_info.h>
-
+#include <console/boot_menu.h>
 #include <console/console.h>
 #include <elf/elf_loader.h>
 #include <memory/memory_map.h>
@@ -99,6 +99,17 @@ EFI_STATUS EFIAPI efi_main(
 {
     Print(L"Welcome To ORIGIN Boot\r\n", SystemTable);
 
+    BOOT_MENU_ACTION action = ShowBootMenu(SystemTable);
+
+    switch (action) {
+    case BOOT_MENU_ORIGIN:
+        // Continue into the existing ORIGIN OS boot path.
+        break;
+
+    default:
+        // Other boot options aren't implemented yet.
+        return EFI_UNSUPPORTED;
+    }
 
     /* ---------------------------------------------------------
      * Initial memory map (debug dump only).
