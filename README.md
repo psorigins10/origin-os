@@ -72,6 +72,9 @@ sudo python3 tools/usb-creator/origin_usb.py
 
 **The selected USB drive will be erased.** The creator asks you to confirm the selected disk before formatting it. See [USB Creator documentation](tools/usb-creator/README.md) for requirements and details.
 
+
+See the [Bare-Metal Boot Guide](docs/boot/BARE_METAL.md) for the complete physical-hardware workflow.
+
 ## Kernel Debugging
 
 ORIGIN OS supports source-level kernel debugging with GDB and QEMU.
