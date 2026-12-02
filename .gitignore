@@ -68,6 +68,7 @@ Testing/
 .cache/
 
 .vscode/
+.idea/
 
 # Build artifacts
 *.elf
