@@ -124,6 +124,7 @@ def windows_create() -> None:
         "clean\n"
         "convert gpt\n"
         f"create partition primary{partition_size}\n"
+        "set id=c12a7328-f81f-11d2-ba4b-00a0c93ec93b\n"
         "format fs=fat32 quick label=ORIGIN\n"
         "assign\n"
         "exit\n"
@@ -174,7 +175,7 @@ def linux_create() -> None:
         print(f"Run: sudo python3 '{Path(__file__).resolve()}'")
         raise SystemExit(1)
 
-    required_commands = ["lsblk", "parted", "mkfs.fat", "mount", "umount", "findmnt"]
+    required_commands = ["lsblk", "parted", "partprobe", "blockdev", "mkfs.fat", "mount", "umount", "findmnt"]
     missing = [name for name in required_commands if shutil.which(name) is None]
     if missing:
         print("Missing required command(s): " + ", ".join(missing))
@@ -187,23 +188,33 @@ def linux_create() -> None:
     )
     devices = json.loads(result.stdout).get("blockdevices", [])
     root_source = run(["findmnt", "-n", "-o", "SOURCE", "/"], capture=True, check=False).stdout.strip()
-    root_name = Path(root_source).name
-    root_disk = None
+    if not root_source or not root_source.startswith("/dev/"):
+        print(f"Could not safely identify the disk containing the root filesystem ({root_source or 'unknown'}).")
+        print("Refusing to prepare a disk because the system disk cannot be excluded.")
+        raise SystemExit(1)
 
-    # Identify the physical disk containing the root filesystem.
-    for disk in devices:
-        for child in disk.get("children") or []:
-            if child.get("name") == root_name or child.get("path") == root_source:
-                root_disk = disk.get("path")
-                break
-        if root_disk:
-            break
+    # Resolve root through dm-crypt/LVM/device-mapper layers to its physical disk(s).
+    root_disk_paths = set()
+    root_chain = run(
+        ["lsblk", "-s", "-nrpo", "PATH,TYPE", root_source],
+        capture=True,
+        check=False,
+    ).stdout
+    for line in root_chain.splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[1] == "disk":
+            root_disk_paths.add(fields[0])
+
+    if not root_disk_paths:
+        print(f"Could not trace {root_source} to a physical system disk.")
+        print("Refusing to prepare a disk for safety. Check the root filesystem with lsblk.")
+        raise SystemExit(1)
 
     candidates = []
     for disk in devices:
         if disk.get("type") != "disk":
             continue
-        if disk.get("path") == root_disk:
+        if disk.get("path") in root_disk_paths:
             continue
         if str(disk.get("ro", "0")) == "1":
             continue
@@ -254,22 +265,51 @@ def linux_create() -> None:
     if shutil.which("udevadm"):
         run(["udevadm", "settle"], check=False)
 
-    # Resolve the first partition through lsblk instead of guessing p1 vs 1.
+    # Ask the kernel to reread the partition table, then wait for udev/lsblk.
+    # This handles systems where parted writes the table but the partition node
+    # (for example /dev/sda1) appears a little later.
+    run(["partprobe", disk_path], check=False)
+    run(["blockdev", "--rereadpt", disk_path], check=False)
+    if shutil.which("udevadm"):
+        run(["udevadm", "settle"], check=False)
+
     partition = ""
-    for _ in range(10):
-        refreshed = json.loads(run(
-            ["lsblk", "-J", "-o", "PATH,TYPE,PARTN", disk_path], capture=True
-        ).stdout).get("blockdevices", [])
-        if refreshed:
-            for child in refreshed[0].get("children") or []:
-                if str(child.get("partn")) == "1" and child.get("type") == "part":
-                    partition = child.get("path", "")
+    for attempt in range(30):
+        listing = run(
+            ["lsblk", "-nrpo", "PATH,TYPE,PARTN", disk_path],
+            capture=True,
+            check=False,
+        ).stdout
+        partitions = []
+        for line in listing.splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and fields[1] == "part":
+                part_number = fields[2] if len(fields) >= 3 else ""
+                part_path = fields[0]
+                partitions.append((part_number, part_path))
+                if part_number == "1" and Path(part_path).exists():
+                    partition = part_path
                     break
+
+        # Fallback for lsblk versions that don't report PARTN reliably:
+        # this is safe because this script creates exactly one partition.
+        if not partition and len(partitions) == 1 and Path(partitions[0][1]).exists():
+            partition = partitions[0][1]
         if partition:
             break
+        if attempt in (5, 15) and shutil.which("udevadm"):
+            run(["udevadm", "trigger", "--action=add", "--subsystem-match=block"], check=False)
+            run(["udevadm", "settle"], check=False)
         time.sleep(0.5)
+
     if not partition:
-        print("Could not locate the new USB partition.")
+        print("Could not locate the new USB partition after refreshing the kernel partition table.")
+        print(f"Selected disk: {disk_path}")
+        print("Partition table as reported by lsblk:")
+        print(listing.strip() or "(no partition devices reported)")
+        print("The USB may already have a GPT/FAT32 partition. Inspect it with:")
+        print(f"  lsblk -f {disk_path}")
+        print("Do not rerun the creator until you have checked the selected disk.")
         raise SystemExit(1)
 
     run(["mkfs.fat", "-F", "32", "-n", "ORIGIN", partition])
