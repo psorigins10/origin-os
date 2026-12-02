@@ -174,7 +174,7 @@ def linux_create() -> None:
         print(f"Run: sudo python3 '{Path(__file__).resolve()}'")
         raise SystemExit(1)
 
-    required_commands = ["lsblk", "parted", "mkfs.fat", "mount", "umount"]
+    required_commands = ["lsblk", "parted", "mkfs.fat", "mount", "umount", "findmnt"]
     missing = [name for name in required_commands if shutil.which(name) is None]
     if missing:
         print("Missing required command(s): " + ", ".join(missing))
