@@ -22,79 +22,6 @@ origin-os/
 └── LICENSE
 ```
 
-## Build
-
-Build the bootloader and kernel from the repository root:
-
-```bash
-make
-```
-
-Bootloader output:
-
-```text
-bootloader/build/efi/BOOTX64.EFI
-```
-
-Kernel output:
-
-```text
-kernel/build/bin/kernel.elf
-```
-
-The kernel ELF contains debugging information when built with the `-g` compiler flag.
-
-## Run
-
-Build the EFI System Partition (ESP) image and run ORIGIN OS using QEMU and OVMF:
-
-```bash
-make run
-```
-
-QEMU uses OVMF to provide the UEFI firmware environment. Serial output is redirected to the host terminal.
-
-## Create a Bare-Metal USB
-
-After building Origin OS with `make`, you can prepare a physical UEFI USB drive using the cross-platform Python USB creator:
-
-Windows (run an elevated terminal):
-
-```powershell
-python tools/usb-creator/origin_usb.py
-```
-
-Linux:
-
-```sh
-sudo python3 tools/usb-creator/origin_usb.py
-```
-
-**The selected USB drive will be erased.** The creator asks you to confirm the selected disk before formatting it. See [USB Creator documentation](tools/usb-creator/README.md) for requirements and details.
-
-
-See the [Bare-Metal Boot Guide](docs/boot/BARE_METAL.md) for the complete physical-hardware workflow.
-
-## Kernel Debugging
-
-ORIGIN OS supports source-level kernel debugging with GDB and QEMU.
-
-Start QEMU in debugging mode:
-
-```bash
-make debug
-```
-
-In a second terminal, connect GDB to QEMU:
-
-```bash
-make debug-gdb
-```
-
-The debug configuration pauses the virtual CPU at startup, exposes the GDB remote stub on TCP port `1234`, and automatically sets a breakpoint at `kernel_main`.
-
-See [Kernel Debugging](docs/boot/development/debugging.md) for setup details and GDB commands.
-
 ## Boot Flow
 
 ```text
@@ -154,12 +81,15 @@ ORIGIN OS is under active development. Implemented functionality, architectural 
 
 The kernel has successfully booted on two separate physical machines:
 
-| Hardware | CPU Vendor | Manufacturer |
-|---|---|---|
-| Machine 1 | Intel | Lenovo |
-| Machine 2 | AMD | ASUS |
+| Hardware | CPU Vendor | Manufacturer | Processor |
+|---|---|---|---|
+| Machine 1 | Intel | Lenovo | i5-13450HX |
+| Machine 2 | AMD | ASUS | Ryzen 9 8940HX |
 
 Successfully tested on real hardware from different manufacturers and with CPUs from both Intel and AMD.
+
+
+Want ORIGIN OS to run natively? Follow [How Run on bare metal?](docs/boot/BARE_METAL.md)
 
 ## License
 
