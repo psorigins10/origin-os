@@ -28,6 +28,8 @@ typedef unsigned short  CHAR16;
 
 typedef signed short INT16;
 
+typedef signed int INT32;
+
 
 // ============================================================================
 // Native Integer Type
@@ -50,8 +52,7 @@ typedef unsigned char BOOLEAN;
 
 // ============================================================================
 // UEFI Handles
-// ============================================================================
-//
+// =====================================================================
 // EFI_HANDLE is an opaque pointer used by UEFI to identify firmware objects.
 // ============================================================================
 
@@ -77,8 +78,10 @@ typedef UINTN EFI_TPL;
 typedef unsigned long long EFI_STATUS;
 
 #define EFI_SUCCESS             0
+#define EFI_NOT_READY           0x8000000000000006ULL
 #define EFI_INVALID_PARAMETER   0x8000000000000002ULL
 #define EFI_BUFFER_TOO_SMALL    0x8000000000000005ULL
+#define EFI_UNSUPPORTED         0x8000000000000003ULL
 
 
 // ============================================================================
@@ -227,4 +230,5 @@ typedef struct {
  } EFI_CAPSULE_HEADER;
 
 
-#endif // EFI_TYPES_H
+#endif // EFI_TYPES_H=======
+//
