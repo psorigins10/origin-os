@@ -72,6 +72,9 @@ Want to contibute? Read [How to contribute?](CONTRIBUTING.md)
 ### Memory Map Acquired
 ![Memory Map](docs/screenshots/MemoryMap.png)
 
+### Physical Machine Boot Demo
+![Watch the boot animation](docs/screenshots/clips/ORIGIN-OS_PM_Boot_1_.webp)
+
 ## Development Status
 
 ORIGIN OS is under active development. Implemented functionality, architectural design, research, and planned work are documented separately. Components listed as planned or under research should not be considered implemented.
