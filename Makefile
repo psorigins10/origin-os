@@ -53,10 +53,19 @@ KERNEL_LINKER_SCRIPT := kernel/linker.ld
 
 BOOT_SRCS := \
 	bootloader/src/main.c \
-	bootloader/src/console/boot_menu.c \
+	bootloader/src/boot/boot_menu.c \
+	bootloader/src/boot/boot_action.c \
+	bootloader/src/boot/boot_discovery.c \
+	bootloader/src/input/keyboard.c \
+	bootloader/src/graphics/graphics.c \
 	bootloader/src/console/console.c \
 	bootloader/src/memory/memory_map.c \
 	bootloader/src/memory/memory_map_dump.c \
+	bootloader/src/boot/boot_flow.c \
+	bootloader/src/boot/boot_manager.c \
+	bootloader/src/boot/kernel_loader.c \
+	bootloader/src/boot/boot_info.c \
+	bootloader/src/boot/exit_boot_services.c \
 	bootloader/src/elf/elf_loader.c
 
 KERNEL_C_SRCS := \
