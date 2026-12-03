@@ -78,10 +78,12 @@ typedef UINTN EFI_TPL;
 typedef unsigned long long EFI_STATUS;
 
 #define EFI_SUCCESS             0
-#define EFI_NOT_READY           0x8000000000000006ULL
+#define EFI_LOAD_ERROR          0x8000000000000001ULL
 #define EFI_INVALID_PARAMETER   0x8000000000000002ULL
-#define EFI_BUFFER_TOO_SMALL    0x8000000000000005ULL
 #define EFI_UNSUPPORTED         0x8000000000000003ULL
+#define EFI_BUFFER_TOO_SMALL    0x8000000000000005ULL
+#define EFI_NOT_READY           0x8000000000000006ULL
+#define EFI_NOT_FOUND           0x800000000000000EULL
 
 
 // ============================================================================
@@ -229,6 +231,14 @@ typedef struct {
    UINT32               CapsuleImageSize;
  } EFI_CAPSULE_HEADER;
 
+typedef unsigned char BOOLEAN;
+#ifndef TRUE
+#define TRUE 1
+#endif
+
+#ifndef FALSE
+#define FALSE 0
+#endif
 
 #endif // EFI_TYPES_H=======
 //
