@@ -2,7 +2,6 @@
 #define CONSOLE_H
 
 #include "uefi/efi_types.h"
-#include "uefi/protocols/efi_simple_text_input.h"
 
 typedef struct _EFI_SYSTEM_TABLE EFI_SYSTEM_TABLE;
 
@@ -14,9 +13,9 @@ void Print(
 );
 
 
-// Read a keyboard key.
-EFI_STATUS ReadKey(
-    EFI_INPUT_KEY *Key,
+// Print a 64-bit hexadecimal value.
+void PrintHex64(
+    UINT64 Value,
     EFI_SYSTEM_TABLE *SystemTable
 );
 
