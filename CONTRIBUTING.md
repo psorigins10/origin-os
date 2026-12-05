@@ -9,7 +9,9 @@ hardware testing are as valuable as new kernel code.
 1. Read the root [README](README.md) and [documentation index](docs/README.md).
 2. Review the subsystem documentation related to your change.
 3. Check existing issues and pull requests to avoid duplicate work.
-4. Build the project with the documented toolchain when possible.
+4. Build the project with the documented toolchain when possible; see the
+   [cross-platform build guide](docs/development/cross-platform-build.md) for
+   Linux, native Windows, and WSL2 setup.
 
 ## Development workflow
 
