@@ -159,16 +159,12 @@ static EFI_STATUS AppendBootOption(
         goto Done;
     }
 
-    UINTN PathLengthOffset = DescriptionEnd + 2;
-    if (PathLengthOffset + 2 > Size) {
-        Status = EFI_LOAD_ERROR;
-        goto Done;
-    }
+    /* FilePathListLength is in the fixed six-byte header. */
+    UINTN PathLength = ReadU16((UINT8 *)Data + 4);
+    UINTN PathOffset = DescriptionEnd + 2;
 
-    UINTN PathLength = ReadU16((UINT8 *)Data + PathLengthOffset);
-    UINTN PathOffset = PathLengthOffset + 2;
-
-    if (PathLength == 0 || PathLength > Size - PathOffset ||
+    if ((ReadU32((UINT8 *)Data) & 1u) == 0 ||
+        PathLength == 0 || PathLength > Size - PathOffset ||
         !IsValidDevicePath((UINT8 *)Data + PathOffset, PathLength)) {
         Status = EFI_LOAD_ERROR;
         goto Done;
