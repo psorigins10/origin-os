@@ -6,6 +6,12 @@ promise.
 
 ## Unreleased
 
+### Added
+
+- Introduced the initial kernel memory-management subsystem under `kernel/mm/`
+  with UEFI memory-map validation, 4 KiB page-frame helpers, and a bounded
+  bitmap-based physical page allocator.
+
 ### Improved
 
 - Added a shared host utility for portable directory creation, cleanup, FAT32
@@ -36,6 +42,11 @@ promise.
 
 ### Validation
 
+- Kernel C sources, including the new MM subsystem, passed GCC syntax checks
+  with warnings treated as errors.
+- A host-side MM test verified UEFI descriptor-stride handling, conventional
+  memory filtering, page allocation, valid release, and rejection of invalid
+  or reserved-page releases.
 - `make check-c` passed with host GCC and warnings treated as errors.
 - Shell syntax checks passed for the project helper scripts.
 - Markdown relative-link check found no broken local links.
