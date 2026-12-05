@@ -73,8 +73,8 @@ The kernel entry point is `kernel_entry`.
 
 See:
 
-- [Boot Process](docs/boot/architecture/boot-process.md)
-- [Boot Protocol](docs/boot/architecture/boot-protocol.md)
+- [Boot Process](../docs/boot/architecture/boot-process.md)
+- [Boot Protocol](../docs/boot/architecture/boot-protocol.md)
 
 ## UEFI Interfaces
 
@@ -93,5 +93,5 @@ Relevant interfaces include:
 
 See:
 
-- [UEFI](docs/boot/uefi/uefi.md)
-- [Memory Map](docs/boot/uefi/memory-map.md)
+- [UEFI](../docs/boot/uefi/uefi.md)
+- [Memory Map](../docs/boot/uefi/memory-map.md)
