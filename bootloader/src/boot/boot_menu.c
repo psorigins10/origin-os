@@ -211,6 +211,9 @@ static void AddMenuEntry(
     Entry->Name[i] = L'\0';
     Entry->Path[0] = L'\0';
     Entry->DeviceHandle = NULL;
+    Entry->DevicePath = NULL;
+    Entry->DevicePathSize = 0;
+    Entry->BootNumber = 0;
     Entry->Type = Type;
 
     Menu->Count++;
@@ -1679,8 +1682,27 @@ static BOOLEAN UiActivate(
                 UiSetToast(U, L"EFI APPLICATION LAUNCH FAILED", COL_ERR, FALSE);
             }
 
-            /* The application may have changed the screen */
+            UiRecover(SystemTable, U, Menu);
+            break;
 
+        case BOOT_ENTRY_FIRMWARE:
+
+            UiSetToast(U, L"STARTING FIRMWARE BOOT ENTRY", COL_INFO, TRUE);
+
+            Status = BootActionLaunchDevicePath(
+                ImageHandle,
+                Entry->DevicePath,
+                SystemTable
+            );
+
+            if (Status == EFI_SUCCESS) {
+                UiSetToast(U, L"BOOT APPLICATION RETURNED", COL_OK, FALSE);
+            }
+            else {
+                UiSetToast(U, L"FIRMWARE ENTRY FAILED TO START", COL_ERR, FALSE);
+            }
+
+            /* Rebuild the screen if the selected EFI app returns. */
             UiRecover(SystemTable, U, Menu);
             break;
 
