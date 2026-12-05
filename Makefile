@@ -5,10 +5,10 @@
 # ---------------------------------------------------------------------------
 # Host-aware toolchain configuration
 #
-# Linux and WSL use the host GCC for the ELF kernel.  Native Windows uses
-# Clang/LLD with an ELF target; the UEFI application is still cross-compiled
-# with the MinGW-w64 UEFI-capable GCC toolchain.
-# Every variable can be overridden on the make command line or in the env.
+# Linux and WSL use the host GCC for the ELF kernel.
+# Native Windows uses Clang/LLD with an ELF target.
+# The UEFI application uses the MinGW-w64 UEFI-capable GCC toolchain.
+# Every variable can be overridden on the command line or in the environment.
 # ---------------------------------------------------------------------------
 
 NASM ?= nasm
@@ -71,57 +71,61 @@ KERNEL_LINKER_SCRIPT := kernel/linker.ld
 # ---------------------------------------------------------------------------
 
 BOOT_SRCS := \
-	bootloader/src/main.c \
-	bootloader/src/boot/boot_menu.c \
-	bootloader/src/boot/boot_action.c \
-	bootloader/src/boot/boot_discovery.c \
-	bootloader/src/input/keyboard.c \
-	bootloader/src/graphics/graphics.c \
-	bootloader/src/console/console.c \
-	bootloader/src/memory/memory_map.c \
-	bootloader/src/memory/memory_map_dump.c \
-	bootloader/src/boot/boot_flow.c \
-	bootloader/src/boot/boot_manager.c \
-	bootloader/src/boot/kernel_loader.c \
-	bootloader/src/boot/boot_info.c \
-	bootloader/src/boot/exit_boot_services.c \
-	bootloader/src/elf/elf_loader.c
+    bootloader/src/main.c \
+    bootloader/src/boot/boot_menu.c \
+    bootloader/src/boot/boot_action.c \
+    bootloader/src/boot/boot_discovery.c \
+    bootloader/src/input/keyboard.c \
+    bootloader/src/graphics/graphics.c \
+    bootloader/src/console/console.c \
+    bootloader/src/memory/memory_map.c \
+    bootloader/src/memory/memory_map_dump.c \
+    bootloader/src/boot/boot_flow.c \
+    bootloader/src/boot/boot_manager.c \
+    bootloader/src/boot/kernel_loader.c \
+    bootloader/src/boot/boot_info.c \
+    bootloader/src/boot/exit_boot_services.c \
+    bootloader/src/elf/elf_loader.c
 
 KERNEL_C_SRCS := \
-	kernel/init/kernel.c \
-	kernel/video/framebuffer.c \
-	kernel/console/console.c \
-	kernel/printk/printk.c \
-	kernel/panic/panic.c \
-	kernel/panic/format.c \
-	drivers/serial/serial.c \
-	arch/x86_64/gdt/gdt.c \
-	arch/x86_64/idt/idt.c \
-	arch/x86_64/idt/exception.c
+    kernel/init/kernel.c \
+    kernel/video/framebuffer.c \
+    kernel/console/console.c \
+    kernel/printk/printk.c \
+    kernel/panic/panic.c \
+    kernel/panic/format.c \
+    mm/memory_map.c \
+    mm/phys.c \
+    mm/page.c \
+    drivers/serial/serial.c \
+    arch/x86_64/gdt/gdt.c \
+    arch/x86_64/idt/idt.c \
+    arch/x86_64/idt/exception.c
 
 KERNEL_ASM_SRCS := \
-	arch/x86_64/boot/kernel_entry.asm \
-	arch/x86_64/drivers/port_io.asm \
-	arch/x86_64/panic/register_capture.asm \
-	arch/x86_64/gdt/gdt_load.asm \
-	arch/x86_64/idt/idt_load.asm \
-	arch/x86_64/gdt/gdt_read.asm \
-	arch/x86_64/idt/exception_handlers.asm
+    arch/x86_64/boot/kernel_entry.asm \
+    arch/x86_64/drivers/port_io.asm \
+    arch/x86_64/panic/register_capture.asm \
+    arch/x86_64/gdt/gdt_load.asm \
+    arch/x86_64/idt/idt_load.asm \
+    arch/x86_64/gdt/gdt_read.asm \
+    arch/x86_64/idt/exception_handlers.asm
 
 # ---------------------------------------------------------------------------
 # Object-file lists
 # ---------------------------------------------------------------------------
 
 BOOT_OBJS := \
-	$(patsubst bootloader/src/%.c,$(BOOT_OBJ_DIR)/%.o,$(BOOT_SRCS))
+    $(patsubst bootloader/src/%.c,$(BOOT_OBJ_DIR)/%.o,$(BOOT_SRCS))
 
 KERNEL_C_OBJS := \
-	$(patsubst kernel/%.c,$(KERNEL_OBJ_DIR)/%.o,$(filter kernel/%.c,$(KERNEL_C_SRCS))) \
-	$(patsubst drivers/%.c,$(KERNEL_OBJ_DIR)/drivers/%.o,$(filter drivers/%.c,$(KERNEL_C_SRCS))) \
-	$(patsubst arch/%.c,$(KERNEL_OBJ_DIR)/arch/%.o,$(filter arch/%.c,$(KERNEL_C_SRCS)))
+    $(patsubst kernel/%.c,$(KERNEL_OBJ_DIR)/%.o,$(filter kernel/%.c,$(KERNEL_C_SRCS))) \
+    $(patsubst mm/%.c,$(KERNEL_OBJ_DIR)/mm/%.o,$(filter mm/%.c,$(KERNEL_C_SRCS))) \
+    $(patsubst drivers/%.c,$(KERNEL_OBJ_DIR)/drivers/%.o,$(filter drivers/%.c,$(KERNEL_C_SRCS))) \
+    $(patsubst arch/%.c,$(KERNEL_OBJ_DIR)/arch/%.o,$(filter arch/%.c,$(KERNEL_C_SRCS)))
 
 KERNEL_ASM_OBJS := \
-	$(patsubst arch/%.asm,$(KERNEL_OBJ_DIR)/arch/%.o,$(KERNEL_ASM_SRCS))
+    $(patsubst arch/%.asm,$(KERNEL_OBJ_DIR)/arch/%.o,$(KERNEL_ASM_SRCS))
 
 # ---------------------------------------------------------------------------
 # Default target
@@ -154,14 +158,19 @@ kernel: $(KERNEL)
 $(KERNEL): $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) $(KERNEL_LINKER_SCRIPT)
 	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_LDFLAGS) -T $(KERNEL_LINKER_SCRIPT) \
-		$(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) -o $@
+	    $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) -o $@
 
-# C sources under kernel/
+# Kernel C sources
 $(KERNEL_OBJ_DIR)/%.o: kernel/%.c
 	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
 
-# C sources under drivers/
+# Root-level memory management C sources
+$(KERNEL_OBJ_DIR)/mm/%.o: mm/%.c
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
+	$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
+
+# Driver C sources
 $(KERNEL_OBJ_DIR)/drivers/%.o: drivers/%.c
 	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
