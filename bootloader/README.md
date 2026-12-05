@@ -14,7 +14,10 @@ bootloader/
 
 ## Build
 
-Build the bootloader and kernel from the repository root:
+Build the bootloader and kernel from the repository root. The same Make
+workflow is supported on Linux, native Windows 10/11 through MSYS2 UCRT64, and
+WSL2; see the [cross-platform build guide](../docs/development/cross-platform-build.md)
+for host setup and toolchain requirements:
 
 ```bash
 make
