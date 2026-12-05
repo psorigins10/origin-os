@@ -282,20 +282,30 @@ static const FONT_GLYPH Font[] = {
     {L':', {0x00,0x36,0x36,0x00,0x00}},
     {L'/', {0x20,0x10,0x08,0x04,0x02}},
     {L'?', {0x02,0x01,0x51,0x09,0x06}},
-    {L'_', {0x40,0x40,0x40,0x40,0x40}}
+    {L'_', {0x40,0x40,0x40,0x40,0x40}},
+    /* Lowercase glyphs used by the ORIGIN boot wordmark. */
+    {L'b', {0x7F,0x48,0x44,0x44,0x38}},
+    {L'o', {0x38,0x44,0x44,0x44,0x38}},
+    {L't', {0x04,0x3F,0x44,0x40,0x20}}
 };
 
 #define FONT_GLYPH_COUNT (sizeof(Font) / sizeof(Font[0]))
 
 static const FONT_GLYPH *FindGlyph(CHAR16 Character)
 {
-    if (Character >= L'a' && Character <= L'z') {
-        Character -= (L'a' - L'A');
-    }
-
     for (UINTN i = 0; i < FONT_GLYPH_COUNT; i++) {
         if (Font[i].Character == Character) {
             return &Font[i];
+        }
+    }
+
+    /* Keep the existing compact uppercase font as a fallback. */
+    if (Character >= L'a' && Character <= L'z') {
+        Character -= (L'a' - L'A');
+        for (UINTN i = 0; i < FONT_GLYPH_COUNT; i++) {
+            if (Font[i].Character == Character) {
+                return &Font[i];
+            }
         }
     }
 
