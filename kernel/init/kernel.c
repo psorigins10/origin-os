@@ -15,6 +15,7 @@
 #include "origin/video/color/framebuffer_color.h"
 #include "origin/drivers/serial/serial.h"
 #include "origin/kernel/panic/panic.h"
+#include "origin/arch/x86_64/gdt/gdt.h"
 #include "origin/arch/x86_64/idt/idt.h"
 
 /*
@@ -72,7 +73,12 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     framebuffer_init(BootInfo);
     console_init(BootInfo);
 
-    /* Initialize the interrupt descriptor table. */
+    /*
+     * Load the GDT and TSS before installing IDT gates that select IST1.
+     * The double-fault stack pointer is stored in the TSS, so the task
+     * register must be loaded before that interrupt gate can be used.
+     */
+    gdt_init();
     idt_init();
 
     /* Display the kernel's initial ready screen. */
