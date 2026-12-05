@@ -1,98 +1,187 @@
 # ORIGIN OS
 
-ORIGIN OS is an open source operating system project being developed from the ground up.
+**ORIGIN OS** is an experimental, open-source operating system being developed
+from the ground up. The current implementation targets x86-64 UEFI systems and
+focuses on establishing a small, understandable kernel foundation.
 
-## Project Structure
+> **Project status:** early development. Interfaces and implementation details
+> may change. Documentation distinguishes implemented behavior from research
+> and planned work; do not interpret a design document as a shipped feature.
+
+## Project at a glance
+
+| Area | Current scope |
+| --- | --- |
+| Firmware interface | UEFI bootloader |
+| Kernel architecture | x86-64 |
+| Kernel image | ELF64 |
+| Early output | Framebuffer console and COM1 serial |
+| CPU descriptors | GDT, TSS, and IDT foundations |
+| Debugging | QEMU and GDB workflows |
+
+## Repository layout
 
 ```text
-origin-os/
-├── arch/          # Architecture-specific kernel entry and low-level code
-├── bootloader/    # UEFI bootloader
+.
+├── arch/          # CPU architecture code and assembly entry points
+├── bootloader/    # UEFI application and boot protocol implementation
 ├── docs/          # Architecture, design, boot, and research documentation
-├── include/       # Shared headers and subsystem interfaces
-├── kernel/        # ORIGIN kernel
-├── mm/            # Memory management
-├── sched/         # Scheduling and process management
-├── drivers/       # Hardware drivers
-├── fs/            # Filesystem and VFS
-├── scripts/       # Build and development scripts
-├── tests/         # Unit and integration tests
-├── Makefile
-├── README.md
-└── LICENSE
+├── drivers/       # Kernel device drivers
+├── include/       # Interfaces shared across build components
+├── kernel/        # Kernel initialization, console, panic, and video
+├── mm/            # Memory-management work
+├── sched/         # Scheduling and process-management work
+├── fs/            # Filesystem and VFS work
+├── scripts/       # Build, emulator, and debugging helpers
+└── Makefile       # Top-level build entry point
 ```
 
-## Boot Flow
+Directories may contain work in progress. See the documentation index for
+implementation status and subsystem notes.
+
+## Boot flow
 
 ```text
-UEFI Firmware
+UEFI firmware
     |
     v
-BOOTX64.EFI
+EFI/BOOT/BOOTX64.EFI
     |
     v
-UEFI Bootloader
-    |
-    ├── Locate boot device
-    ├── Open filesystem
-    ├── Load boot/kernel.elf
-    ├── Load ELF64 kernel image
-    ├── Obtain framebuffer information
-    ├── Obtain final UEFI memory map
-    ├── Construct ORIGIN_BOOT_INFO
-    ├── ExitBootServices()
+UEFI bootloader
+    |-- discover boot device and load kernel ELF
+    |-- collect framebuffer and memory-map information
+    |-- populate ORIGIN_BOOT_INFO
+    |-- request ExitBootServices()
     |
     v
-kernel_entry
+x86-64 kernel entry
     |
     v
 kernel_main()
+    |-- initialize COM1 diagnostics
+    |-- validate the boot protocol
+    |-- initialize framebuffer and console
+    |-- load GDT and TSS
+    |-- install and load the IDT
+    |
+    v
+early kernel idle loop
 ```
 
-## Current Implementation
+The exact boot protocol and firmware hand-off are documented in
+[Boot architecture](docs/boot/README.md).
 
-Implemented components include:
+## Build requirements
 
-- UEFI bootloader and kernel loading
-- Boot protocol and boot information transfer
-- Framebuffer initialization and early kernel console output
-- x86-64 port-mapped I/O primitives
-- COM1 serial driver with polling-based transmission
-- QEMU and GDB kernel debugging workflow
+The top-level build expects the following tools:
 
-Read [DOCUMENTAION](docs//README.md) for more information.
+- `x86_64-w64-mingw32-gcc` — UEFI bootloader compiler
+- `gcc` — freestanding kernel compiler
+- `nasm` — x86-64 assembly
+- GNU Make and a POSIX-compatible shell
 
-Want to contibute? Read [How to contribute?](CONTRIBUTING.md)
+For the QEMU workflow, also install:
 
-## Screenshorts from QEMU
+- `qemu-system-x86_64`
+- OVMF/EDK2 firmware (the supplied run script currently expects
+  `/usr/share/edk2/x64/OVMF_CODE.4m.fd`)
+- `dosfstools` (`mkfs.fat`)
+- `mount` and `sudo` access for creating the FAT EFI System Partition image
 
-### Kernel Boot
-![KernelBoot](docs/screenshots/BootIntoKernel.png)
+Build the bootloader and kernel:
 
-### Memory Map Acquired
-![Memory Map](docs/screenshots/MemoryMap.png)
+```sh
+make
+```
 
-### Physical Machine Boot Demo
-![Watch the boot animation](docs/screenshots/clips/ORIGIN-OS_PM_Boot_1_.webp)
+List available targets and run host-compiler C syntax checks:
 
-## Development Status
+```sh
+make help
+make check-c
+```
 
-ORIGIN OS is under active development. Implemented functionality, architectural design, research, and planned work are documented separately. Components listed as planned or under research should not be considered implemented.
+`make check-c` is a fast source-level check. It does not replace building with
+the required MinGW/NASM toolchain or booting the resulting image.
 
-## Achievements
-### Milestone: First Successful Boots on Real Hardware
+Remove generated artifacts:
 
-The kernel has successfully booted on two separate physical machines:
+```sh
+make clean
+```
 
-| Hardware | CPU Vendor | Manufacturer | Processor |
-|---|---|---|---|
+The build outputs are written beneath `bootloader/build/` and `kernel/build/`.
+These directories are generated and should not be committed.
+
+## Run in QEMU
+
+```sh
+make run
+```
+
+The ESP image helper mounts a disk image and therefore requires permission to
+mount loop devices. Review `scripts/build-esp.sh` before running it on a host
+with different mount policies or firmware paths.
+
+For debugging, use:
+
+```sh
+make debug
+```
+
+The GDB helper is:
+
+```sh
+make debug-gdb
+```
+
+See [Build and development](docs/boot/development/build-system.md) and
+[Debugging](docs/boot/development/debugging.md) for details.
+
+## Documentation
+
+Start with the [documentation index](docs/README.md). Key references:
+
+- [Kernel architecture and initialization](docs/kernel/README.md)
+- [Boot protocol](docs/boot/architecture/boot-protocol.md)
+- [Boot process](docs/boot/architecture/boot-process.md)
+- [Bare-metal boot guide](docs/boot/BARE_METAL.md)
+- [Serial driver documentation](docs/architecture/drivers/serial/README.md)
+- [Contribution guide](CONTRIBUTING.md)
+
+## Contributing
+
+Contributions are welcome: bug fixes, hardware testing, documentation, design
+reviews, and implementation work. Please read [CONTRIBUTING.md](CONTRIBUTING.md)
+before opening a pull request. Changes should be focused, documented, and
+tested with the available toolchain.
+
+## Screenshots and demonstrations
+
+### Kernel boot
+
+![ORIGIN OS kernel boot](docs/screenshots/BootIntoKernel.png)
+
+### Firmware memory map
+
+![ORIGIN OS memory map](docs/screenshots/MemoryMap.png)
+
+### Physical-machine boot demonstration
+
+![ORIGIN OS physical-machine boot demonstration](docs/screenshots/clips/ORIGIN-OS_PM_Boot_1_.webp)
+
+## Development achievements
+
+The project has successfully booted on two reported physical systems:
+
+| System | CPU vendor | Manufacturer | Processor |
+| --- | --- | --- | --- |
 | Machine 1 | Intel | Lenovo | i5-13450HX |
 | Machine 2 | AMD | ASUS | Ryzen 9 8940HX |
 
-Successfully tested on real hardware from different manufacturers and with CPUs from both Intel and AMD.
-
-
-Want ORIGIN OS to run natively? Follow [How Run on bare metal?](docs/boot/BARE_METAL.md)
+These are project-reported test results, not a guarantee of compatibility with
+all systems or firmware configurations.
 
 ## License
 
