@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all bootloader kernel esp clean run debug debug-gdb check-c help
+.PHONY: all bootloader kernel esp clean run debug debug-gdb check-c test test-memory-map help
 
 # ---------------------------------------------------------------------------
 # Host-aware toolchain configuration
@@ -65,6 +65,9 @@ BOOTLOADER := $(BOOT_EFI_DIR)/BOOTX64.EFI
 KERNEL     := $(KERNEL_BIN_DIR)/kernel.elf
 
 KERNEL_LINKER_SCRIPT := kernel/linker.ld
+
+KERNEL_TEST_OBJ := $(KERNEL_OBJ_DIR)/tests/memory/memory_map_dump.o
+KERNEL_TEST_OBJS := $(KERNEL_TEST_OBJ)
 
 # ---------------------------------------------------------------------------
 # Source files
@@ -155,10 +158,14 @@ $(BOOT_OBJ_DIR)/%.o: bootloader/src/%.c
 kernel: $(KERNEL)
 	@echo "Kernel built: $(KERNEL)"
 
-$(KERNEL): $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) $(KERNEL_LINKER_SCRIPT)
+$(KERNEL): $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) $(KERNEL_TEST_OBJS) $(KERNEL_LINKER_SCRIPT)
 	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_LDFLAGS) -T $(KERNEL_LINKER_SCRIPT) \
-	    $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) -o $@
+	    $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) $(KERNEL_TEST_OBJS) -o $@
+
+# Build the memory-map test object through tests/memory/Makefile.
+$(KERNEL_TEST_OBJ):
+	$(MAKE) -C tests/memory memory-map
 
 # Kernel C sources
 $(KERNEL_OBJ_DIR)/%.o: kernel/%.c
@@ -191,6 +198,7 @@ $(KERNEL_OBJ_DIR)/arch/%.o: arch/%.c
 
 -include $(BOOT_OBJS:.o=.d)
 -include $(KERNEL_C_OBJS:.o=.d)
+-include $(KERNEL_TEST_OBJS:.o=.d)
 
 # ---------------------------------------------------------------------------
 # ESP image, run, and debug
@@ -217,6 +225,16 @@ clean:
 
 check-c:
 	$(PYTHON) scripts/check-c-syntax.py
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+test:
+	$(MAKE) -C tests/memory all
+
+test-memory-map: $(KERNEL_TEST_OBJ)
+	@echo "Memory-map test object built: $(KERNEL_TEST_OBJ)"
 
 # ---------------------------------------------------------------------------
 # Help

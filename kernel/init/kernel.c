@@ -18,6 +18,7 @@
 #include "origin/kernel/panic/panic.h"
 #include "origin/arch/x86_64/gdt/gdt.h"
 #include "origin/arch/x86_64/idt/idt.h"
+#include <origin/tests/memory/memory_map_dump.h>
 
 /*
  * Stop execution safely when early kernel initialization fails.
@@ -79,9 +80,10 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     }
 
     printk("[MM] Initializing memory management...\n");
-
-    if (!origin_memory_map_init(BootInfo, NULL)) {
-        printk("[MM] ERROR: Memory map initialization failed!\n");
+    
+    ORIGIN_MEMORY_MAP_INFO memory_map_info = {0};
+    
+    if (!origin_memory_map_init(BootInfo, &memory_map_info)) {
         panic("Memory map initialization failed");
     }
     
@@ -110,21 +112,22 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
       40,
       40,
       3,
-        ORIGIN_COLOR_WHITE
+      ORIGIN_COLOR_WHITE
     );
-
+    
     printk("\nORIGIN OS\n");
     printk_color("Status: ", ORIGIN_COLOR_GREEN);
     printk("READY\n");
     printk("Kernel initialized successfully.\n");
     printk_color("System ready.\n", ORIGIN_COLOR_GREEN);
-
+    origin_test_dump_memory_map(BootInfo);
+    
     /* Report successful initialization through the serial port. */
     serial_write("ORIGIN OS: READY to launch\n");
-
+    
     /*
-     * Keep the processor idle until another kernel subsystem,
-     * such as the scheduler, takes control.
+    * Keep the processor idle until another kernel subsystem,
+    * such as the scheduler, takes control.
      */
     for (;;)
         __asm__ volatile ("hlt");
