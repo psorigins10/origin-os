@@ -1,74 +1,97 @@
-# Contributing
+# Contributing to ORIGIN OS
 
-Thank you for your interest in contributing to this kernel!
+Thank you for considering a contribution. ORIGIN OS is an early-stage systems
+project, and careful reviews, reproducible bug reports, documentation, and
+hardware testing are as valuable as new kernel code.
 
-Contributions of all kinds are welcome, including bug fixes, new features, documentation improvements, testing, and suggestions.
+## Before you start
 
-## Getting Started
+1. Read the root [README](README.md) and [documentation index](docs/README.md).
+2. Review the subsystem documentation related to your change.
+3. Check existing issues and pull requests to avoid duplicate work.
+4. Build the project with the documented toolchain when possible.
 
-Before contributing, make sure you:
+## Development workflow
 
-1. Read the [README](README.md) to understand the project.
-2. Check the existing issues to see what needs work.
-3. Build the kernel and verify that it works in your environment.
+1. Fork the repository and create a focused branch.
+2. Make the smallest coherent change that addresses the issue.
+3. Update headers and documentation when interfaces or behavior change.
+4. Build the affected targets and run the relevant emulator or hardware test.
+5. Review the final diff for generated files, unrelated formatting, and debug
+   leftovers.
+6. Submit a pull request describing the motivation, implementation, risks, and
+   validation performed.
 
-## Ways to Contribute
+## C and assembly conventions
 
-You can contribute by:
+- Use four spaces for C indentation and keep braces consistent with the
+  surrounding subsystem.
+- Use descriptive `snake_case` names for C functions and local variables.
+- Use uppercase names for macros and protocol constants.
+- Keep public declarations in headers and implementation details `static`
+  where possible.
+- Include the header that owns a declaration rather than duplicating a
+  prototype.
+- Check pointers and externally supplied sizes before dereferencing or
+  indexing.
+- Use fixed-width integer types for hardware registers and boot-protocol
+  fields.
+- Document hardware assumptions, calling conventions, register layouts,
+  interrupt-frame layouts, and non-obvious invariants.
+- Comments should explain *why* a constraint exists; avoid comments that
+  merely repeat the next line of code.
+- Keep assembly/C interfaces synchronized and document stack layout changes.
 
-- Implementing new kernel features
-- Fixing bugs
-- Improving hardware compatibility
-- Testing the kernel on physical machines
-- Improving documentation
-- Reporting bugs or suggesting features
+## Error handling and early boot
 
-## Development Workflow
+Early boot code cannot assume that the heap, scheduler, interrupts, or full
+logging facilities are available. Prefer bounded operations and simple
+failure paths. Do not introduce dependencies on services that have not yet
+been initialized.
 
-1. Fork the repository.
-2. Clone your fork.
-3. Create a new branch for your changes.
-4. Make your changes.
-5. Build and test the kernel.
-6. Commit your changes with a clear commit message.
-7. Open a pull request.
+Hardware-facing code must state relevant assumptions (I/O port, register
+format, alignment, memory mapping, privilege level, or firmware ownership).
+Never assume a device is present solely because a conventional address exists.
 
-## Code Guidelines
+## Documentation expectations
 
-- Keep code clean and readable.
-- Follow the existing coding style.
-- Use meaningful names for variables and functions.
-- Add comments when necessary.
-- Avoid unrelated changes in a single pull request.
+- Update the relevant documentation with behavior changes.
+- Distinguish implemented features from plans and research.
+- Include build commands and expected outputs where useful.
+- Explain limitations and unsupported configurations.
+- Keep links relative and verify that referenced paths exist.
 
-## Testing
+## Validation checklist
 
-Before submitting a pull request:
+Before requesting review, perform the checks that apply to your change:
 
-- Ensure the kernel builds successfully.
-- Test your changes in an emulator or virtual machine when possible.
-- If possible, test on physical hardware.
-- Include details about your testing environment.
+- [ ] Build the affected target(s) with the project toolchain.
+- [ ] Run the QEMU boot workflow when the change affects startup or hardware
+      initialization.
+- [ ] Test on physical hardware only when it is safe and practical.
+- [ ] Inspect serial output and debugger state for low-level changes.
+- [ ] Check that public headers and documentation match implementation.
+- [ ] Record tests that could not be run and explain why.
 
-## Bug Reports
+Do not claim a test passed unless it was actually run. If the toolchain or
+hardware is unavailable, state that clearly in the pull request.
 
-When reporting a bug, include:
+## Bug reports
 
-- A clear description of the problem
-- Steps to reproduce it
-- Expected and actual behavior
-- Hardware or emulator information
-- Relevant logs or error messages
+Include the commit or revision, host OS, compiler/tool versions, emulator or
+machine details, exact reproduction steps, expected behavior, actual behavior,
+and relevant serial logs or debugger output. Remove secrets and unrelated
+personal information from logs.
 
-## Pull Requests
+## Pull requests
 
-- Explain what your changes do.
-- Explain why the changes are needed.
-- Include testing information.
-- Keep pull requests focused on a specific improvement.
+A useful pull request description answers:
 
-## Recognition
+- What problem does this change solve?
+- Why is this approach appropriate?
+- Which subsystems or interfaces are affected?
+- What validation was performed?
+- What known limitations or follow-up work remain?
 
-Contributors may be acknowledged in [CONTRIBUTORS.md](CONTRIBUTORS.md).
-
-Thank you for helping improve this kernel!
+Keep pull requests focused. Large refactors should be split into reviewable
+steps whenever practical.
