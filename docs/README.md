@@ -39,3 +39,7 @@ a **proposal/research direction**.
 6. Use consistent terminology: *bootloader*, *kernel*, *framebuffer*,
    *memory map*, *interrupt descriptor table (IDT)*, and
    *global descriptor table (GDT)*.
+
+## Development
+
+- [Cross-platform build setup](development/cross-platform-build.md) — Linux, native Windows, WSL2, ESP image creation, and QEMU configuration.
