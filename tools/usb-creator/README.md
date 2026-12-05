@@ -4,9 +4,10 @@ A standard-library Python utility to prepare a physical USB drive for booting Or
 
 ## Requirements
 
-- Build Origin OS first, from the repository root:
+- Build ORIGIN OS first, from the repository root:
   ```sh
-  make
+  cmake --preset default
+  cmake --build --preset default
   ```
 - Python 3.9 or newer
 - Windows: run an elevated terminal (Administrator). The script uses PowerShell and DiskPart.

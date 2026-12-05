@@ -11,13 +11,13 @@ QEMU is configured to redirect the emulated serial port to the host terminal usi
 From the repository root, execute:
 
 ```bash
-make clean
-make run
+cmake --build build --target clean
+cmake --build build --target run
 ```
 
 The build compiles the serial driver, assembles the x86 port I/O routines, links the kernel, and prepares the bootable image.
 
-The `make run` target launches QEMU through `scripts/run-qemu.sh`.
+The CMake `run` target launches QEMU through the portable helper in `scripts/origin.py`.
 
 The QEMU command must include:
 
@@ -44,8 +44,8 @@ Ensure the serial header is included:
 Rebuild and launch the system:
 
 ```bash
-make clean
-make run
+cmake --build build --target clean
+cmake --build build --target run
 ```
 
 ### Expected Result
@@ -66,7 +66,7 @@ Remove the temporary test code or replace it with the intended kernel diagnostic
 Verify that the kernel ELF contains the port I/O and serial driver symbols:
 
 ```bash
-nm kernel/build/bin/kernel.elf | grep -E ' (outb|inb|serial_init|serial_write_char|serial_write)$'
+nm build/artifacts/kernel/kernel.elf | grep -E ' (outb|inb|serial_init|serial_write_char|serial_write)$'
 ```
 
 The expected symbols are:
@@ -85,7 +85,7 @@ A `T` symbol type indicates that the symbol is defined in the executable's text 
 |---|---|
 | No serial output | Confirm `-serial stdio` is present in the QEMU command |
 | Output is missing or incomplete | Confirm `serial_init()` executes before transmission |
-| Serial symbols are absent | Verify the source files are included in the Makefile and linked into the kernel |
+| Serial symbols are absent | Verify the source files are listed in `ORIGIN_KERNEL_C_SOURCES` in `CMakeLists.txt` and linked into the kernel |
 | Kernel does not boot | Inspect the build output and QEMU terminal for boot errors |
 | Output appears only in the host terminal | Expected behavior; serial output and framebuffer output are separate paths |
 

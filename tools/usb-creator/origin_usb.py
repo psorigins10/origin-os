@@ -18,8 +18,8 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BOOTLOADER = REPO_ROOT / "bootloader" / "build" / "efi" / "BOOTX64.EFI"
-KERNEL = REPO_ROOT / "kernel" / "build" / "bin" / "kernel.elf"
+BOOTLOADER = REPO_ROOT / "build" / "artifacts" / "bootloader" / "BOOTX64.EFI"
+KERNEL = REPO_ROOT / "build" / "artifacts" / "kernel" / "kernel.elf"
 PARTITION_SIZE_MIB = 30000  # Keep the FAT32 partition compatible with Windows tools.
 
 
@@ -39,7 +39,7 @@ def require_artifacts() -> None:
         print("Build Origin OS first. Missing required file(s):")
         for path in missing:
             print(f"  - {path}")
-        print("\nFrom the repository root, run: make")
+        print("\nFrom the repository root, run: cmake --preset default && cmake --build --preset default")
         raise SystemExit(1)
 
 

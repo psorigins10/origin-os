@@ -31,13 +31,22 @@ The source includes the project's UEFI type and system-table definitions:
 
 ## Build
 
-Build this test application using the Makefile in this directory:
+Build this test application from the repository root with CMake:
 
 ```sh
-make -C tests/efi
+cmake --preset default
+cmake --build build --target efi-test
 ```
 
-The exact output filename and toolchain options are defined by `tests/efi/Makefile`.
+The output is `build/artifacts/tests/efi/TEST.EFI`. Toolchain options are
+configured by the root `CMakeLists.txt`. To copy it into the generated ESP and
+launch QEMU, use:
+
+```sh
+cmake --build build --target efi-test-run
+```
+
+The `efi-test-deploy` target only installs the application into the ESP image.
 
 ## Run / test
 

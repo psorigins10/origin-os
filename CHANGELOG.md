@@ -6,6 +6,17 @@ promise.
 
 ## Unreleased
 
+### Build system
+
+- Migrated the project build from GNU Make to CMake with Ninja as the default
+  generator. The UEFI bootloader remains a MinGW-w64 PE/COFF build while the
+  kernel remains a freestanding x86-64 ELF build.
+- Added CMake targets for bootloader, kernel, ESP creation, QEMU run/debug,
+  C syntax checks, memory-map diagnostics, and the standalone EFI test app.
+- Moved generated outputs under the CMake build directory and updated the
+  USB creator and build documentation to use the new artifact paths.
+
+
 ### Added
 
 - Introduced the initial kernel memory-management subsystem under `kernel/mm/`

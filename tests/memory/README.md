@@ -26,7 +26,9 @@ It does not modify memory descriptors or allocate physical pages.
 
 Call `origin_test_dump_memory_map()` after validating the boot information.
 
-The memory map should be inspected before physical memory allocator initialization.
+The kernel currently calls this diagnostic after `origin_memory_map_init()` has
+validated and imported the bootloader map. The diagnostic itself is read-only
+and iterates the original descriptor buffer retained in `ORIGIN_BOOT_INFO`.
 
 ### Notes
 

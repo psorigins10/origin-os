@@ -1,112 +1,135 @@
 # Build system
 
-ORIGIN OS uses a single GNU Make entry point for Linux, native Windows 10/11,
-and WSL2. The Makefile builds the UEFI application and freestanding x86-64
-kernel. Host operations are delegated to `scripts/origin.py`, avoiding Linux-
-only commands such as `mount`, `umount`, `sudo`, `truncate`, and `rm -rf`.
+ORIGIN OS uses **CMake with Ninja** as its primary build system. CMake manages
+the freestanding x86-64 ELF kernel, the separately compiled PE/COFF UEFI
+bootloader, NASM assembly, diagnostics, ESP image creation, and QEMU/GDB
+workflows. Python host utilities and `mtools` keep ESP creation portable and
+avoid privileged disk mounting.
 
 See [Cross-platform build setup](../../development/cross-platform-build.md)
-for full installation instructions and host-specific configuration.
+for installation instructions and platform-specific notes.
 
 ## Toolchain roles
 
 | Tool | Role |
 | --- | --- |
+| CMake | Configure and generate the build graph |
+| Ninja | Execute incremental builds (recommended generator) |
 | `x86_64-w64-mingw32-gcc` | Build the PE/COFF UEFI application |
 | Linux/WSL `gcc` | Compile and link the ELF64 kernel |
 | Windows `clang` + `lld` | Compile and link the ELF64 kernel using `x86_64-unknown-elf` |
 | `nasm` | Assemble x86-64 entry and low-level routines as ELF64 objects |
-| GNU Make | Resolve source dependencies and orchestrate targets |
-| Python 3 | Portable host-side build, image, cleanup, and QEMU utilities |
+| Python 3 | Portable ESP-image and QEMU helper utilities |
 | `mtools` | Create and populate the FAT32 ESP image without mounting it |
 
 The bootloader and kernel are separate binaries with different platform
-assumptions. Do not substitute a Windows PE/COFF-targeting compiler for the
-ELF-targeting kernel compiler.
+assumptions. The UEFI sources are compiled with MinGW-w64; the kernel uses the
+host GCC on Linux/WSL or Clang/LLD on native Windows.
 
-## Targets
+## Configure and build
 
-Run these commands from the repository root:
+From the repository root:
 
 ```sh
-make          # Build bootloader and kernel
-make help     # Show supported targets
-make bootloader
-make kernel
-make esp      # Create the FAT32 EFI System Partition image
-make run      # Build and launch QEMU
-make debug    # Launch QEMU paused with a GDB server
-make clean
-make check-c
+cmake --preset default
+cmake --build --preset default
 ```
 
-The default target is `all`. C compiler dependency files are generated with
-`-MMD -MP` and included by Make so header changes trigger recompilation.
+The default preset uses Ninja and creates the build tree in `build/`. To
+configure manually:
 
-`make check-c` runs warning-as-error syntax checks over the C translation
-units. It uses the configured kernel compiler for kernel sources and the
-configured UEFI compiler for bootloader sources. The bootloader pass uses
-`-fshort-wchar` to model UEFI's 16-bit `CHAR16` string literals. This is a fast
-source check, not a replacement for target linking or a boot test.
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+```
+
+## Build targets
+
+```sh
+cmake --build build --target bootloader
+cmake --build build --target kernel
+cmake --build build --target esp
+cmake --build build --target run
+cmake --build build --target debug
+cmake --build build --target debug-gdb
+cmake --build build --target check-c
+cmake --build build --target test
+cmake --build build --target test-memory-map
+cmake --build build --target efi-test
+cmake --build build --target efi-test-deploy
+cmake --build build --target efi-test-run
+cmake --build build --target clean
+```
+
+The default build builds the UEFI bootloader and kernel. The memory-map
+diagnostic is compiled into the kernel and called from `kernel/init/kernel.c`
+after the boot information and memory map have been validated. `test-memory-map`
+rebuilds that kernel target. `efi-test` builds the standalone UEFI application
+in `tests/efi/`.
+
+`check-c` runs warning-as-error syntax checks over kernel and bootloader C
+translation units. The bootloader pass uses `-fshort-wchar` to model UEFI's
+16-bit `CHAR16` string literals. This is a fast source check, not a replacement
+for target linking or a boot test.
 
 ## Outputs
 
-- `bootloader/build/efi/BOOTX64.EFI` — UEFI application.
-- `kernel/build/bin/kernel.elf` — ELF64 kernel.
-- `bootloader/build/obj/` and `kernel/build/obj/` — intermediate objects and
-  dependency files.
-- `bootloader/build/esp/esp.img` — generated FAT32 EFI System Partition image.
+- `build/artifacts/bootloader/BOOTX64.EFI` — UEFI application.
+- `build/artifacts/kernel/kernel.elf` — ELF64 kernel with debug information.
+- `build/artifacts/tests/efi/TEST.EFI` — standalone EFI test application.
+- `build/esp/esp.img` — generated FAT32 EFI System Partition image.
+- `build/obj/` — intermediate object and dependency files.
 
 Generated build outputs should not be committed.
 
 ## ESP image creation
 
-`make esp` invokes `scripts/origin.py esp`. The helper recreates a 64 MiB FAT32
-image using `mformat`, creates the directory structure with `mmd`, and copies
-the bootloader and kernel with `mcopy`. It does not mount a loop device, assign
-a drive letter, or request administrator privileges. Install `mtools` on the
-host and ensure `mformat`, `mmd`, and `mcopy` are available on `PATH`.
+`cmake --build build --target esp` invokes `scripts/origin.py esp`. The helper
+recreates a 64 MiB FAT32 image using `mformat`, creates the directory structure
+with `mmd`, and copies the bootloader and kernel with `mcopy`. It does not mount
+a loop device, assign a drive letter, or request administrator privileges.
+Install `mtools` and ensure `mformat`, `mmd`, and `mcopy` are available on
+`PATH`. Set `-DORIGIN_ESP_SIZE_MIB=96` at configure time to change the image size.
 
 ## Compiler configuration
 
-The Makefile selects defaults based on the host. Override tool names or paths
-without modifying project files:
+CMake selects the kernel compiler from the host. Linux and WSL use the default
+C compiler (normally GCC). Native Windows selects Clang and the
+`x86_64-unknown-elf` target, with LLD for linking. The UEFI compiler remains
+MinGW-w64 GCC. Override tool paths at configure time:
 
 ```sh
-make BOOT_CC=x86_64-w64-mingw32-gcc KERNEL_CC=gcc NASM=nasm PYTHON=python3
+cmake -S . -B build -G Ninja \
+  -DORIGIN_BOOT_CC=/path/to/x86_64-w64-mingw32-gcc \
+  -DORIGIN_NASM=/path/to/nasm
 ```
 
-On native Windows, the kernel compiler must target ELF64. The configured
-default is Clang with `--target=x86_64-unknown-elf -fuse-ld=lld`. The UEFI
-compiler remains MinGW-w64 GCC. See the cross-platform guide for the exact
-MSYS2 packages and override examples.
+To select a different kernel compiler, configure a fresh build directory and
+set `-DCMAKE_C_COMPILER=/path/to/compiler`. Native Windows kernel builds must
+use an ELF-capable Clang toolchain and LLD.
 
 ## QEMU workflow
 
-`make run` builds the project, creates the ESP image, locates
-`qemu-system-x86_64`, discovers an OVMF code firmware image, and launches QEMU.
-`make debug` adds QEMU's `-s -S` options so a GDB client can attach before the
-CPU starts. Firmware and emulator paths can be overridden with `OVMF_CODE` and
-`QEMU` environment variables.
+`cmake --build build --target run` builds the project, creates the ESP image,
+locates `qemu-system-x86_64`, discovers an OVMF code firmware image, and launches
+QEMU. `debug` adds QEMU's `-s -S` options so GDB can attach before the CPU
+starts. Set `ORIGIN_OVMF_CODE` at configure time or `OVMF_CODE` in the
+environment if automatic firmware discovery does not find the code image.
+The QEMU executable can be overridden with `-DORIGIN_QEMU=/path/to/qemu`
+at configure time or with the `QEMU` environment variable.
 
 For example:
 
 ```sh
-OVMF_CODE=/path/to/OVMF_CODE.fd QEMU=/path/to/qemu-system-x86_64 make run
+OVMF_CODE=/path/to/OVMF_CODE.fd QEMU=/path/to/qemu-system-x86_64 \
+  cmake --build build --target run
 ```
 
-OVMF packaging differs by distribution and QEMU installation. If automatic
-discovery fails, set `OVMF_CODE` to the full path of the firmware code image.
-The variables firmware image is not used by the current launch helper.
+## Clean builds
 
-## Diagnostics and limitations
+```sh
+cmake --build build --target clean
+```
 
-Both C compilation paths enable common warnings (`-Wall`, `-Wextra`,
-`-Wformat=2`, `-Wundef`, and `-Wstrict-prototypes`). Warnings are not promoted
-to errors during the full build because compiler versions and firmware headers
-can vary; the syntax-check target does use `-Werror`.
-
-Host build support does not guarantee that every compiler/firmware combination
-or physical machine has been validated. Native Windows is supported through
-the MSYS2 UCRT64 GNU Make environment; plain Command Prompt or PowerShell is
-not the supported shell for the Makefile workflow.
+This removes generated Ninja/CMake outputs in the selected build directory.
+To start over with a fresh configuration, remove `build/` and configure again.

@@ -15,7 +15,6 @@
 #include "origin/console/console.h"
 #include "origin/video/color/framebuffer_color.h"
 #include "origin/drivers/serial/serial.h"
-#include "origin/kernel/panic/panic.h"
 #include "origin/arch/x86_64/gdt/gdt.h"
 #include "origin/arch/x86_64/idt/idt.h"
 #include <origin/tests/memory/memory_map_dump.h>
@@ -73,22 +72,13 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
      * for physical pages. The allocator exposes only conventional RAM;
      * loader-owned and firmware-owned descriptors remain reserved.
      */
-    if (!origin_memory_map_init(BootInfo, NULL))
+    ORIGIN_MEMORY_MAP_INFO memory_map_info = {0};
+    if (!origin_memory_map_init(BootInfo, &memory_map_info))
     {
-        serial_write("BOOT ERROR: Invalid or unavailable memory map\\n");
+        serial_write("BOOT ERROR: Invalid or unavailable memory map\n");
         kernel_halt();
     }
 
-    printk("[MM] Initializing memory management...\n");
-    
-    ORIGIN_MEMORY_MAP_INFO memory_map_info = {0};
-    
-    if (!origin_memory_map_init(BootInfo, &memory_map_info)) {
-        panic("Memory map initialization failed");
-    }
-    
-    printk("[MM] Memory map initialized successfully.\n");
-    
     /*
     * Initialize the framebuffer and console only after the basic
     * boot information checks and memory-map import have succeeded.
@@ -103,6 +93,8 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
    */
   gdt_init();
   idt_init();
+
+  printk("[MM] Memory map initialized successfully.\n");
   
   /* Display the kernel's initial ready screen. */
   console_clear();

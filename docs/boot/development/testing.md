@@ -15,7 +15,7 @@ The ORIGIN bootloader is tested in a virtual UEFI environment using QEMU and OVM
 The complete build and boot process is executed with:
 
 ```bash
-make run
+cmake --build build --target run
 ```
 
 This builds the bootloader, prepares the ESP image, and launches QEMU.

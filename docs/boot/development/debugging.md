@@ -20,7 +20,7 @@ The kernel is compiled with the GCC `-g` option to generate debugging informatio
 The kernel ELF file is located at:
 
 ```text
-kernel/build/bin/kernel.elf
+build/artifacts/kernel/kernel.elf
 ```
 
 Use the ELF file when loading kernel symbols into GDB. The ESP image contains the bootable files and is not a replacement for the kernel ELF's debugging information.
@@ -47,7 +47,7 @@ The CPU initially stops before the firmware and bootloader have completed execut
 From the repository root:
 
 ```bash
-make debug
+cmake --build build --target debug
 ```
 
 This builds the bootloader and kernel, creates the ESP image, and launches QEMU with the CPU paused.
@@ -55,13 +55,13 @@ This builds the bootloader and kernel, creates the ESP image, and launches QEMU 
 ### Terminal 2: Start GDB
 
 ```bash
-make debug-gdb
+cmake --build build --target debug-gdb
 ```
 
-The Makefile target runs:
+The CMake target invokes:
 
 ```bash
-gdb -x scripts/kernel.gdb kernel/build/bin/kernel.elf
+gdb -x scripts/kernel.gdb build/artifacts/kernel/kernel.elf
 ```
 
 The GDB command file contains:

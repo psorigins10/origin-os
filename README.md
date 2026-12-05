@@ -33,7 +33,9 @@ focuses on establishing a small, understandable kernel foundation.
 ├── sched/         # Scheduling and process-management work
 ├── fs/            # Filesystem and VFS work
 ├── scripts/       # Build, emulator, and debugging helpers
-└── Makefile       # Top-level build entry point
+├── CMakeLists.txt # Complete CMake build configuration
+├── CMakePresets.json # Ninja build preset
+└── cmake/        # Build-system documentation and configuration
 ```
 
 Directories may contain work in progress. See the documentation index for
@@ -84,22 +86,21 @@ See [Cross-platform build setup](docs/development/cross-platform-build.md)
 for installation instructions, toolchain configuration, QEMU/OVMF setup, and
 troubleshooting.
 
-Common commands from the repository root:
+Configure and build with CMake + Ninja from the repository root:
 
 ```sh
-make help
-make                 # Build UEFI bootloader and kernel
-make check-c         # Run host-compiler syntax checks
-make esp             # Create the FAT32 EFI System Partition image
-make run             # Build and launch QEMU
-make debug           # Launch QEMU paused for GDB
-make clean           # Remove generated artifacts
+cmake --preset default
+cmake --build --preset default
+cmake --build build --target check-c
+cmake --build build --target esp
+cmake --build build --target run
+cmake --build build --target debug
+cmake --build build --target clean
 ```
 
 ESP creation uses `mtools`; it does not mount a loop device and does not require
 administrator privileges. QEMU and OVMF are needed only for emulator targets.
-Build outputs are written beneath `bootloader/build/` and `kernel/build/` and
-should not be committed.
+Build outputs are written beneath `build/` and should not be committed.
 
 ## Documentation
 

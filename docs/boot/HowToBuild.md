@@ -1,52 +1,54 @@
-## Want To Build Yourself??
-### Follow this quick build guide
+# Build ORIGIN OS
 
-Build the bootloader and kernel from the repository root:
+ORIGIN OS uses CMake with Ninja. Install CMake, Ninja, Python 3, NASM,
+MinGW-w64 GCC, and the host-specific kernel compiler. QEMU, OVMF, and mtools
+are additionally required for the emulator workflow.
 
-```bash
-make
+Configure and build from the repository root:
+
+```sh
+cmake --preset default
+cmake --build --preset default
 ```
 
-Bootloader output:
+Build outputs:
 
 ```text
-bootloader/build/efi/BOOTX64.EFI
+build/artifacts/bootloader/BOOTX64.EFI
+build/artifacts/kernel/kernel.elf
 ```
 
-Kernel output:
+Create the FAT32 EFI System Partition and launch QEMU:
 
-```text
-kernel/build/bin/kernel.elf
+```sh
+cmake --build build --target run
 ```
 
-The kernel ELF contains debugging information when built with the `-g` compiler flag.
+## Useful targets
 
-
-
-Build the EFI System Partition (ESP) image and run ORIGIN OS using QEMU and OVMF:
-
-```bash
-make run
+```sh
+cmake --build build --target bootloader
+cmake --build build --target kernel
+cmake --build build --target esp
+cmake --build build --target check-c
+cmake --build build --target test
+cmake --build build --target clean
 ```
 
-QEMU uses OVMF to provide the UEFI firmware environment. Serial output is redirected to the host terminal.
+## Kernel debugging
 
-## Kernel Debugging
+Start QEMU paused with its GDB remote stub:
 
-ORIGIN OS supports source-level kernel debugging with GDB and QEMU.
-
-Start QEMU in debugging mode:
-
-```bash
-make debug
+```sh
+cmake --build build --target debug
 ```
 
-In a second terminal, connect GDB to QEMU:
+In a second terminal, attach GDB:
 
-```bash
-make debug-gdb
+```sh
+cmake --build build --target debug-gdb
 ```
 
-The debug configuration pauses the virtual CPU at startup, exposes the GDB remote stub on TCP port `1234`, and automatically sets a breakpoint at `kernel_main`.
-
-See [Kernel Debugging](development/debugging.md) for setup details and GDB commands.
+See [Kernel Debugging](development/debugging.md) for setup details and GDB
+commands. See [Cross-platform build setup](../development/cross-platform-build.md)
+for compiler installation and Windows/Linux/WSL2 configuration.

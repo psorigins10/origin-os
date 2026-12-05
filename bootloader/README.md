@@ -14,19 +14,19 @@ bootloader/
 
 ## Build
 
-Build the bootloader and kernel from the repository root. The same Make
-workflow is supported on Linux, native Windows 10/11 through MSYS2 UCRT64, and
-WSL2; see the [cross-platform build guide](../docs/development/cross-platform-build.md)
+Build the bootloader and kernel from the repository root with CMake + Ninja.
+See the [cross-platform build guide](../docs/development/cross-platform-build.md)
 for host setup and toolchain requirements:
 
 ```bash
-make
+cmake --preset default
+cmake --build build --target bootloader
 ```
 
 The bootloader is produced as:
 
 ```text
-bootloader/build/efi/BOOTX64.EFI
+build/artifacts/bootloader/BOOTX64.EFI
 ```
 
 ## Run
@@ -34,7 +34,7 @@ bootloader/build/efi/BOOTX64.EFI
 Build the bootable ESP and run ORIGIN with QEMU and OVMF:
 
 ```bash
-make run
+cmake --build build --target run
 ```
 
 ## Boot Responsibilities

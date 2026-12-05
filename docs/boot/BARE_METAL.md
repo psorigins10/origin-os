@@ -9,15 +9,16 @@ Clone the repository and build from its root:
 ```sh
 git clone https://github.com/psorigins10/origin-os.git
 cd origin-os
-make
+cmake --preset default
+cmake --build --preset default
 ```
 
 The build produces:
 
-- `bootloader/build/efi/BOOTX64.EFI`
-- `kernel/build/bin/kernel.elf`
+- `build/artifacts/bootloader/BOOTX64.EFI`
+- `build/artifacts/kernel/kernel.elf`
 
-The Makefile uses `x86_64-w64-mingw32-gcc` for the UEFI bootloader, native `gcc` for the kernel, and `nasm` for assembly sources. Install the toolchain required by the Makefile on your host system before building.
+CMake uses `x86_64-w64-mingw32-gcc` for the UEFI bootloader, the host GCC (or Windows Clang/LLD) for the kernel, and NASM for assembly sources. Install CMake, Ninja, Python 3, MinGW-w64 GCC, NASM, and the host-specific kernel compiler before building.
 
 ## 2. Create a bootable USB
 
@@ -86,6 +87,6 @@ The ORIGIN OS UEFI bootloader:
 
 ## 6. QEMU versus physical USB
 
-Use `make run` to build and run ORIGIN OS in QEMU with OVMF.
+Use `cmake --build build --target run` to build and run ORIGIN OS in QEMU with OVMF.
 
 The script `scripts/build-esp.sh` prepares the ESP image used by the QEMU workflow. It is not the physical USB creator. For a real computer, use the USB Creator or manually copy the boot files to a FAT32 USB partition.

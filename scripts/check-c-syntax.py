@@ -42,10 +42,14 @@ def main() -> int:
         )
 
         kernel_sources = sorted(
-            path for directory in (ROOT / "kernel", ROOT / "drivers", ROOT / "arch" / "x86_64")
+            path for directory in (
+                ROOT / "kernel", ROOT / "drivers", ROOT / "arch" / "x86_64",
+                ROOT / "mm", ROOT / "tests" / "memory",
+            )
             for path in directory.rglob("*.c")
         )
         boot_sources = sorted((ROOT / "bootloader" / "src").rglob("*.c"))
+        boot_sources.append(ROOT / "tests" / "efi" / "test_app.c")
 
         check_sources(
             "Checking kernel C sources", kernel_sources, kernel_cc,
@@ -55,7 +59,7 @@ def main() -> int:
             ] + WARNINGS + ["-Iinclude", "-Ikernel/include"],
         )
         check_sources(
-            "Checking UEFI bootloader C sources", boot_sources, boot_cc,
+            "Checking UEFI bootloader and EFI test C sources", boot_sources, boot_cc,
             ["-std=gnu11", "-fshort-wchar", "-ffreestanding"] + WARNINGS
             + ["-Iinclude", "-Ibootloader/include"],
         )

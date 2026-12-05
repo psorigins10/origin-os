@@ -17,9 +17,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ESP_IMAGE = ROOT / "bootloader" / "build" / "esp" / "esp.img"
-BOOTLOADER = ROOT / "bootloader" / "build" / "efi" / "BOOTX64.EFI"
-KERNEL = ROOT / "kernel" / "build" / "bin" / "kernel.elf"
+DEFAULT_BUILD_DIR = ROOT / "build"
+ESP_IMAGE = DEFAULT_BUILD_DIR / "esp" / "esp.img"
+BOOTLOADER = DEFAULT_BUILD_DIR / "artifacts" / "bootloader" / "BOOTX64.EFI"
+KERNEL = DEFAULT_BUILD_DIR / "artifacts" / "kernel" / "kernel.elf"
 
 
 def tool(name: str, env_name: str | None = None) -> str:
@@ -45,36 +46,61 @@ def make_directory(path: str) -> None:
     Path(path).mkdir(parents=True, exist_ok=True)
 
 
-def build_esp(size_mib: int = 64) -> None:
+def build_esp(
+    size_mib: int = 64,
+    bootloader: Path = BOOTLOADER,
+    kernel: Path = KERNEL,
+    esp_image: Path = ESP_IMAGE,
+) -> None:
     """Create and populate a FAT32 ESP image using the portable mtools suite."""
-    for required in (BOOTLOADER, KERNEL):
+    for required in (bootloader, kernel):
         if not required.is_file():
+            try:
+                missing_path = required.relative_to(ROOT)
+            except ValueError:
+                missing_path = required
             raise RuntimeError(
-                f"Build output is missing: {required.relative_to(ROOT)}. "
-                "Run 'make all' before creating the ESP image."
+                f"Build output is missing: {missing_path}. "
+                "Build the bootloader and kernel before creating the ESP image."
             )
 
-    ESP_IMAGE.parent.mkdir(parents=True, exist_ok=True)
+    esp_image.parent.mkdir(parents=True, exist_ok=True)
     mformat = tool("mformat", "MFORMAT")
     mmd = tool("mmd", "MMD")
     mcopy = tool("mcopy", "MCOPY")
 
     # Recreate the image so stale files cannot survive between builds.
-    with ESP_IMAGE.open("wb") as image:
+    with esp_image.open("wb") as image:
         image.truncate(size_mib * 1024 * 1024)
 
-    run_checked([mformat, "-i", str(ESP_IMAGE), "-F", "::"])
-    run_checked([mmd, "-i", str(ESP_IMAGE), "::/EFI"])
-    run_checked([mmd, "-i", str(ESP_IMAGE), "::/EFI/BOOT"])
-    run_checked([mmd, "-i", str(ESP_IMAGE), "::/boot"])
+    run_checked([mformat, "-i", str(esp_image), "-F", "::"])
+    run_checked([mmd, "-i", str(esp_image), "::/EFI"])
+    run_checked([mmd, "-i", str(esp_image), "::/EFI/BOOT"])
+    run_checked([mmd, "-i", str(esp_image), "::/boot"])
     run_checked([
-        mcopy, "-i", str(ESP_IMAGE), str(BOOTLOADER),
+        mcopy, "-i", str(esp_image), str(bootloader),
         "::/EFI/BOOT/BOOTX64.EFI",
     ])
     run_checked([
-        mcopy, "-i", str(ESP_IMAGE), str(KERNEL), "::/boot/kernel.elf",
+        mcopy, "-i", str(esp_image), str(kernel), "::/boot/kernel.elf",
     ])
-    print(f"ESP image ready: {ESP_IMAGE.relative_to(ROOT)} ({size_mib} MiB)")
+    try:
+        display_path = esp_image.relative_to(ROOT)
+    except ValueError:
+        display_path = esp_image
+    print(f"ESP image ready: {display_path} ({size_mib} MiB)")
+
+
+
+def install_efi_test(efi_test: Path, esp_image: Path = ESP_IMAGE) -> None:
+    """Copy the standalone EFI diagnostic to the boot ESP using mtools."""
+    if not esp_image.is_file():
+        raise RuntimeError(f"ESP image not found: {esp_image}. Build the 'esp' target first.")
+    if not efi_test.is_file():
+        raise RuntimeError(f"EFI test application not found: {efi_test}. Build the 'efi-test' target first.")
+    mcopy = tool("mcopy", "MCOPY")
+    run_checked([mcopy, "-o", "-i", str(esp_image), str(efi_test), "::/EFI/BOOT/TEST.EFI"])
+    print("EFI test application installed at EFI/BOOT/TEST.EFI")
 
 
 def find_firmware() -> Path:
@@ -110,11 +136,11 @@ def find_firmware() -> Path:
     )
 
 
-def launch_qemu(debug: bool = False) -> None:
+def launch_qemu(debug: bool = False, esp_image: Path = ESP_IMAGE) -> None:
     """Launch the generated ESP image in QEMU with UEFI firmware."""
-    if not ESP_IMAGE.is_file():
+    if not esp_image.is_file():
         raise RuntimeError(
-            "ESP image not found. Run 'make esp' (or 'make run') first."
+            "ESP image not found. Build the CMake 'esp' or 'run' target first."
         )
 
     qemu = tool("qemu-system-x86_64", "QEMU")
@@ -125,7 +151,7 @@ def launch_qemu(debug: bool = False) -> None:
     command.extend([
         "-device", "VGA,edid=on,xres=1920,yres=1080",
         "-drive", f"if=pflash,format=raw,readonly=on,file={firmware}",
-        "-drive", f"format=raw,file={ESP_IMAGE}",
+        "-drive", f"format=raw,file={esp_image}",
         "-serial", "stdio",
     ])
     run_checked(command)
@@ -133,12 +159,7 @@ def launch_qemu(debug: bool = False) -> None:
 
 def clean() -> None:
     """Remove generated outputs without relying on host shell utilities."""
-    for relative in (
-        "bootloader/build/obj",
-        "bootloader/build/efi",
-        "bootloader/build/esp",
-        "kernel/build",
-    ):
+    for relative in ("build", "bootloader/build", "kernel/build"):
         path = ROOT / relative
         if path.exists():
             shutil.rmtree(path)
@@ -154,9 +175,18 @@ def main() -> int:
 
     esp_parser = subparsers.add_parser("esp", help="Create a FAT32 EFI System Partition image")
     esp_parser.add_argument("--size-mib", type=int, default=64)
+    esp_parser.add_argument("--bootloader", type=Path, default=BOOTLOADER)
+    esp_parser.add_argument("--kernel", type=Path, default=KERNEL)
+    esp_parser.add_argument("--esp-image", type=Path, default=ESP_IMAGE)
 
-    subparsers.add_parser("run", help="Launch ORIGIN OS in QEMU")
-    subparsers.add_parser("debug", help="Launch QEMU paused with a GDB server")
+    install_parser = subparsers.add_parser("install-efi-test", help="Copy TEST.EFI into an ESP image")
+    install_parser.add_argument("--efi-test", type=Path, required=True)
+    install_parser.add_argument("--esp-image", type=Path, default=ESP_IMAGE)
+
+    run_parser = subparsers.add_parser("run", help="Launch ORIGIN OS in QEMU")
+    run_parser.add_argument("--esp-image", type=Path, default=ESP_IMAGE)
+    debug_parser = subparsers.add_parser("debug", help="Launch QEMU paused with a GDB server")
+    debug_parser.add_argument("--esp-image", type=Path, default=ESP_IMAGE)
     subparsers.add_parser("clean", help="Remove generated build artifacts")
 
     args = parser.parse_args()
@@ -166,11 +196,13 @@ def main() -> int:
         elif args.command == "esp":
             if args.size_mib < 32:
                 raise RuntimeError("ESP image size must be at least 32 MiB.")
-            build_esp(args.size_mib)
+            build_esp(args.size_mib, args.bootloader, args.kernel, args.esp_image)
+        elif args.command == "install-efi-test":
+            install_efi_test(args.efi_test, args.esp_image)
         elif args.command == "run":
-            launch_qemu()
+            launch_qemu(esp_image=args.esp_image)
         elif args.command == "debug":
-            launch_qemu(debug=True)
+            launch_qemu(debug=True, esp_image=args.esp_image)
         elif args.command == "clean":
             clean()
         return 0
