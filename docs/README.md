@@ -10,7 +10,7 @@ a **proposal/research direction**.
 | Document | Purpose |
 | --- | --- |
 | [Boot documentation](boot/README.md) | Firmware hand-off and boot workflow |
-| [Kernel documentation](kernel/README.md) | Kernel initialization and low-level subsystems |
+| [Kernel documentation](kernel/README.md) | Kernel initialization and low-level subsystems |\n| [Memory management](kernel/memory-management.md) | UEFI memory map and initial physical page allocator |
 | [Initial kernel architecture](architecture/initial-kernel-architecture.md) | Current architectural outline |
 | [Console design](design/console/README.md) | Early framebuffer console |
 | [Serial driver](architecture/drivers/serial/README.md) | COM1 driver interface and behavior |
