@@ -12,7 +12,11 @@ static uint32_t console_columns;
 void console_init(ORIGIN_BOOT_INFO *boot_info) {
     cursor_x = 0;
     cursor_y = 0;
-    console_columns = boot_info->fb_width / 8;
+    console_columns = (boot_info != 0) ? boot_info->fb_width / 8 : 0;
+
+    /* A zero-column console cannot safely advance or wrap its cursor. */
+    if (console_columns == 0)
+        cursor_x = cursor_y = 0;
 }
 
 /*
@@ -26,7 +30,7 @@ void console_writeLine(
     origin_color_t color
 )
 {
-    if (string == 0)
+    if (string == 0 || console_columns == 0)
         return;
 
     while (*string != '\0')
