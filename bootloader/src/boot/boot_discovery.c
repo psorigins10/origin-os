@@ -1,5 +1,6 @@
 
 #include <boot/boot_discovery.h>
+#include <boot/boot_option.h>
 #include <uefi/protocols/efi_simple_file_system.h>
 #include <uefi/efi_file.h>
 
@@ -154,6 +155,17 @@ EFI_STATUS BootDiscoveryScan(
     }
 
     EFI_STATUS Status;
+
+    /*
+     * Firmware-managed entries are authoritative and are read first in
+     * BootOrder. Enumeration is read-only: no Boot####/BootOrder writes.
+     */
+    EFI_STATUS FirmwareStatus = BootOptionDiscover(SystemTable, Menu);
+    if (FirmwareStatus != EFI_SUCCESS &&
+        FirmwareStatus != EFI_NOT_FOUND) {
+        /* Keep filesystem discovery available if NVRAM is malformed. */
+    }
+
     EFI_HANDLE *Handles = NULL;
     UINTN HandleCount = 0;
 
