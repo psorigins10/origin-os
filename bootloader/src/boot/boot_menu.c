@@ -251,8 +251,10 @@ static void UiAddEntry(BOOT_MENU *Menu, const CHAR16 *Name, BOOT_ENTRY_TYPE Type
 
 static UINTN UiVisibleRows(UINT32 H, UINT32 S)
 {
-    UINT32 Available = H > 250 * S ? H - 250 * S : 120 * S;
-    UINTN Rows = Available / (48 * S);
+    UINT32 PanelInner = (H * 70 / 100) > 130 * S
+        ? (H * 70 / 100) - 130 * S
+        : 48 * S;
+    UINTN Rows = PanelInner / (47 * S);
     if (Rows == 0) Rows = 1;
     if (Rows > UI_MAX_VISIBLE) Rows = UI_MAX_VISIBLE;
     return Rows;
