@@ -11,9 +11,10 @@ The early kernel path currently has these responsibilities:
 1. The bootloader transfers control to the kernel entry point and supplies an `ORIGIN_BOOT_INFO` pointer.
 2. The assembly entry code establishes a bootstrap stack, initializes the GDT/TSS, and calls `kernel_main`.
 3. Kernel initialization starts serial output and validates the boot information's pointer, magic value, and boot-protocol major version.
-4. The framebuffer and console are initialized from the validated boot information.
-5. The IDT is initialized with handlers for selected CPU exceptions.
-6. The kernel displays its welcome/status messages and halts in a loop while later subsystems are not yet taking over execution.
+4. The final UEFI memory map is validated and conventional RAM is added to the initial physical page allocator.
+5. The framebuffer and console are initialized from the validated boot information.
+6. The IDT is initialized with handlers for selected CPU exceptions.
+7. The kernel displays its welcome/status messages and halts in a loop while later subsystems are not yet taking over execution.
 
 The exact order matters: early code must not use bootloader-provided resources before checking that the boot information is present and compatible.
 
@@ -21,6 +22,7 @@ The exact order matters: early code must not use bootloader-provided resources b
 
 - [GDT, TSS, and IDT](descriptor-tables.md) — descriptor-table layout, selectors, the double-fault IST stack, and currently installed IDT entries.
 - [Exceptions and panic handling](exceptions-and-panic.md) — exception entry, diagnostic output, register capture, and current limitations.
+- [Memory management](memory-management.md) — UEFI memory-map import and the initial physical page-frame allocator.
 
 ## Status vocabulary
 
@@ -47,10 +49,11 @@ dependencies:
 1. Initialize COM1 so subsequent failures can be reported without relying on
    the framebuffer.
 2. Validate the boot-information pointer and protocol magic/version.
-3. Initialize the framebuffer and text console.
-4. Initialize the GDT and TSS.
-5. Initialize and load the IDT.
-6. Emit the ready banner and enter the early idle loop.
+3. Import the final UEFI memory map and initialize the physical frame allocator.
+4. Initialize the framebuffer and text console.
+5. Initialize the GDT and TSS.
+6. Initialize and load the IDT.
+7. Emit the ready banner and enter the early idle loop.
 
 The GDT/TSS step must precede IDT activation because the double-fault gate
 selects IST1. IST1 is backed by a dedicated stack whose top is stored in the
