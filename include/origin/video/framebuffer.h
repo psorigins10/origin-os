@@ -7,6 +7,10 @@
 
 /*
  * Initialize the framebuffer using information provided by the bootloader.
+ *
+ * Invalid or incomplete descriptors disable drawing; later drawing calls
+ * become no-ops. The bootloader must keep the described framebuffer mapped
+ * and accessible for as long as the kernel uses this interface.
  */
 void framebuffer_init(ORIGIN_BOOT_INFO *boot_info);
 
@@ -17,6 +21,8 @@ void framebuffer_clear(uint32_t color);
 
 /*
  * Draw a single character using the 8x16 terminal font.
+ *
+ * Pixels outside the visible framebuffer are clipped by the pixel writer.
  */
 void framebuffer_draw_character(
     const char character,
