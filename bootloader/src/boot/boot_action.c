@@ -310,3 +310,46 @@ Cleanup:
 
     return Status;
 }
+
+
+/*
+ * Launch a registered UEFI boot option using its original device path.
+ * The caller owns DevicePath and keeps it alive through LoadImage().
+ */
+EFI_STATUS BootActionLaunchDevicePath(
+    EFI_HANDLE ParentImageHandle,
+    EFI_DEVICE_PATH_PROTOCOL *DevicePath,
+    EFI_SYSTEM_TABLE *SystemTable
+)
+{
+    if (ParentImageHandle == NULL || DevicePath == NULL ||
+        SystemTable == NULL || SystemTable->BootServices == NULL) {
+        return EFI_INVALID_PARAMETER;
+    }
+
+    EFI_BOOT_SERVICES *BootServices = SystemTable->BootServices;
+    if (BootServices->LoadImage == NULL ||
+        BootServices->StartImage == NULL ||
+        BootServices->UnloadImage == NULL) {
+        return EFI_UNSUPPORTED;
+    }
+
+    EFI_HANDLE ChildImageHandle = NULL;
+    EFI_STATUS Status = BootServices->LoadImage(
+        TRUE, ParentImageHandle, DevicePath, NULL, 0, &ChildImageHandle
+    );
+    if (Status != EFI_SUCCESS) return Status;
+
+    UINTN ExitDataSize = 0;
+    CHAR16 *ExitData = NULL;
+    Status = BootServices->StartImage(
+        ChildImageHandle, &ExitDataSize, &ExitData
+    );
+
+    if (ExitData != NULL && BootServices->FreePool != NULL) {
+        BootServices->FreePool(ExitData);
+    }
+
+    (void)BootServices->UnloadImage(ChildImageHandle);
+    return Status;
+}
