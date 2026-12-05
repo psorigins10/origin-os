@@ -1,14 +1,31 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all bootloader kernel clean run debug debug-gdb check-c help
+.PHONY: all bootloader kernel esp clean run debug debug-gdb check-c help
 
 # ---------------------------------------------------------------------------
-# Toolchain
+# Host-aware toolchain configuration
+#
+# Linux and WSL use the host GCC for the ELF kernel.  Native Windows uses
+# Clang/LLD with an ELF target; the UEFI application is still cross-compiled
+# with the MinGW-w64 UEFI-capable GCC toolchain.
+# Every variable can be overridden on the make command line or in the env.
 # ---------------------------------------------------------------------------
 
-BOOT_CC   := x86_64-w64-mingw32-gcc
-KERNEL_CC := gcc
-NASM      := nasm
+NASM ?= nasm
+
+ifeq ($(OS),Windows_NT)
+    PYTHON ?= python
+    BOOT_CC ?= x86_64-w64-mingw32-gcc
+    KERNEL_CC ?= clang
+    KERNEL_TARGET_FLAGS ?= --target=x86_64-unknown-elf -fuse-ld=lld
+else
+    PYTHON ?= python3
+    BOOT_CC ?= x86_64-w64-mingw32-gcc
+    KERNEL_CC ?= gcc
+    KERNEL_TARGET_FLAGS ?=
+endif
+
+export BOOT_CC KERNEL_CC KERNEL_TARGET_FLAGS PYTHON
 
 # ---------------------------------------------------------------------------
 # Include directories
@@ -27,10 +44,10 @@ COMMON_WARNINGS := -Wall -Wextra -Wformat=2 -Wundef -Wstrict-prototypes
 BOOT_CFLAGS  := -ffreestanding $(COMMON_WARNINGS) $(SHARED_INC) $(BOOT_INC) -MMD -MP
 BOOT_LDFLAGS := -nostdlib -Wl,--subsystem,10 -Wl,--entry,efi_main
 
-KERNEL_CFLAGS := -g $(COMMON_WARNINGS) -ffreestanding -fno-pie -fno-stack-protector \
+KERNEL_CFLAGS := $(KERNEL_TARGET_FLAGS) -g $(COMMON_WARNINGS) -ffreestanding -fno-pie -fno-stack-protector \
                  -mno-red-zone $(SHARED_INC) $(KERNEL_INC) -MMD -MP
 
-KERNEL_LDFLAGS := -nostdlib -nodefaultlibs -nostartfiles -no-pie \
+KERNEL_LDFLAGS := $(KERNEL_TARGET_FLAGS) -nostdlib -nodefaultlibs -nostartfiles -no-pie \
                   -Wl,-e,kernel_entry
 
 NASMFLAGS := -f elf64
@@ -120,11 +137,11 @@ bootloader: $(BOOTLOADER)
 	@echo "Bootloader built: $(BOOTLOADER)"
 
 $(BOOTLOADER): $(BOOT_OBJS)
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(BOOT_CC) $(BOOT_LDFLAGS) $^ -o $@
 
 $(BOOT_OBJ_DIR)/%.o: bootloader/src/%.c
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(BOOT_CC) $(BOOT_CFLAGS) -c $< -o $@
 
 # ---------------------------------------------------------------------------
@@ -135,28 +152,28 @@ kernel: $(KERNEL)
 	@echo "Kernel built: $(KERNEL)"
 
 $(KERNEL): $(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) $(KERNEL_LINKER_SCRIPT)
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_LDFLAGS) -T $(KERNEL_LINKER_SCRIPT) \
 		$(KERNEL_ASM_OBJS) $(KERNEL_C_OBJS) -o $@
 
 # C sources under kernel/
 $(KERNEL_OBJ_DIR)/%.o: kernel/%.c
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 # C sources under drivers/
 $(KERNEL_OBJ_DIR)/drivers/%.o: drivers/%.c
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 # Architecture assembly sources
 $(KERNEL_OBJ_DIR)/arch/%.o: arch/%.asm
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(NASM) $(NASMFLAGS) $< -o $@
 
 # Architecture C sources
 $(KERNEL_OBJ_DIR)/arch/%.o: arch/%.c
-	@mkdir -p $(dir $@)
+	@$(PYTHON) scripts/origin.py mkdir --path "$(dir $@)"
 	$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 # ---------------------------------------------------------------------------
@@ -167,41 +184,30 @@ $(KERNEL_OBJ_DIR)/arch/%.o: arch/%.c
 -include $(KERNEL_C_OBJS:.o=.d)
 
 # ---------------------------------------------------------------------------
-# Clean
+# ESP image, run, and debug
 # ---------------------------------------------------------------------------
 
-clean:
-	rm -rf bootloader/build/obj
-	rm -rf bootloader/build/efi
-	rm -rf bootloader/build/esp
-	rm -rf kernel/build
+esp: all
+	$(PYTHON) scripts/origin.py esp
 
-# ---------------------------------------------------------------------------
-# Run
-# ---------------------------------------------------------------------------
+run: esp
+	$(PYTHON) scripts/origin.py run
 
-run: all
-	@mkdir -p bootloader/build/esp
-	./scripts/build-esp.sh
-	./scripts/run-qemu.sh
-
-# ---------------------------------------------------------------------------
-# Debug
-# ---------------------------------------------------------------------------
+debug: esp
+	$(PYTHON) scripts/origin.py debug
 
 debug-gdb:
 	gdb -x scripts/kernel.gdb $(KERNEL)
 
-debug: all
-	@mkdir -p bootloader/build/esp
-	./scripts/build-esp.sh
-	./scripts/debug-qemu.sh
 # ---------------------------------------------------------------------------
-# Source-level validation (does not replace a target-toolchain build)
+# Clean and source-level validation
 # ---------------------------------------------------------------------------
 
+clean:
+	$(PYTHON) scripts/origin.py clean
+
 check-c:
-	./scripts/check-c-syntax.sh
+	$(PYTHON) scripts/check-c-syntax.py
 
 # ---------------------------------------------------------------------------
 # Help
@@ -212,9 +218,13 @@ help:
 	@echo "  all         Build the UEFI bootloader and kernel (default)"
 	@echo "  bootloader  Build BOOTX64.EFI"
 	@echo "  kernel      Build the ELF64 kernel"
+	@echo "  esp         Build and create a FAT32 ESP image (requires mtools)"
 	@echo "  run         Build, create the ESP image, and launch QEMU"
 	@echo "  debug       Build, create the ESP image, and launch QEMU with GDB"
 	@echo "  debug-gdb   Attach GDB using scripts/kernel.gdb"
 	@echo "  clean       Remove generated build artifacts"
 	@echo "  check-c     Run host-compiler C syntax checks"
+	@echo ""
+	@echo "Windows: use the MSYS2 UCRT64 terminal with GNU Make, MinGW-w64, Clang/LLD, NASM, mtools, and Python."
+	@echo "Linux/WSL: install GCC, MinGW-w64, NASM, mtools, Python, QEMU, and OVMF."
 	@echo "  help        Display this help"
