@@ -309,7 +309,10 @@ static const FONT_GLYPH *FindGlyph(CHAR16 Character)
         }
     }
 
-    return &Font[FONT_GLYPH_COUNT - 2];
+    for (UINTN i = 0; i < FONT_GLYPH_COUNT; i++) {
+        if (Font[i].Character == L'?') return &Font[i];
+    }
+    return &Font[0];
 }
 
 /* =========================================================
