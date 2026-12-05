@@ -1,29 +1,41 @@
-## Documentation
+# ORIGIN OS documentation
 
-### Boot
+This directory contains implementation notes, architecture records, boot
+instructions, design material, and research. Documents should identify whether
+they describe **implemented behavior**, an **in-progress implementation**, or
+a **proposal/research direction**.
 
-- [Boot Documentation](docs/boot/README.md)
-- [Boot Process](docs/boot/architecture/boot-process.md)
-- [Boot Protocol](docs/boot/architecture/boot-protocol.md)
-- [UEFI](docs/boot/uefi/uefi.md)
-- [Memory Map](docs/boot/uefi/memory-map.md)
+## Start here
 
-### Console
+| Document | Purpose |
+| --- | --- |
+| [Boot documentation](boot/README.md) | Firmware hand-off and boot workflow |
+| [Kernel documentation](kernel/README.md) | Kernel initialization and low-level subsystems |
+| [Initial kernel architecture](architecture/initial-kernel-architecture.md) | Current architectural outline |
+| [Console design](design/console/README.md) | Early framebuffer console |
+| [Serial driver](architecture/drivers/serial/README.md) | COM1 driver interface and behavior |
+| [Research index](research/README.md) | Exploratory kernel and scheduler research |
 
-- [Console Overview](docs/design/console/README.md)
-- [Console Architecture](docs/design/console/architecture.md)
-- [Console Rendering](docs/design/console/rendering.md)
-- [Console API](docs/design/console/api.md)
+## Documentation map
 
-### Serial Driver
+- `boot/` — UEFI, boot protocol, memory map, build, testing, debugging, and
+  bare-metal instructions.
+- `kernel/` — entry, initialization, descriptor tables, exceptions, and panic
+  behavior.
+- `architecture/` — architecture-level design and driver documentation.
+- `design/` — subsystem design notes, including console rendering.
+- `research/` — hypotheses and comparative research. Research documents are
+  not declarations of implemented functionality.
+- `screenshots/` — project screenshots and demonstration media.
 
-- [Serial Driver Overview](docs/architecture/drivers/serial/README.md)
-- [Serial Driver Architecture](docs/architecture/drivers/serial/architecture.md)
-- [Serial Driver API](docs/architecture/drivers/serial/api.md)
-- [Serial Driver Testing](docs/architecture/drivers/serial/testing.md)
+## Documentation conventions
 
-### Development and Debugging
-
-- [Build System](docs/boot/development/build-system.md)
-- [Testing](docs/boot/development/testing.md)
-- [Kernel Debugging](docs/boot/development/debugging.md)
+1. Prefer describing observable behavior over aspirational behavior.
+2. Mark assumptions, limitations, and hardware dependencies explicitly.
+3. Keep commands copyable and state the directory from which they run.
+4. Link to the implementation when a document describes a concrete interface.
+5. Update the relevant document in the same change as a behavior or interface
+   change.
+6. Use consistent terminology: *bootloader*, *kernel*, *framebuffer*,
+   *memory map*, *interrupt descriptor table (IDT)*, and
+   *global descriptor table (GDT)*.
