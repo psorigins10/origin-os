@@ -1,131 +1,68 @@
-# Boot Build System
+# Build system
 
-The ORIGIN bootloader is built from the repository root using GNU Make and the MinGW-w64 x86-64 cross compiler.
+The repository uses a top-level GNU Makefile to build the UEFI application and
+the freestanding x86-64 kernel.
 
-## Build Pipeline
+## Toolchain roles
 
-```text
-bootloader/src/main.c
-        │
-        ▼
-bootloader/build/obj/main.o
-        │
-        ├──────────────┐
-        │              │
-bootloader/src/       │
-console.c             │
-        │              │
-        ▼              │
-bootloader/build/     │
-obj/console.o ────────┘
-        │
-        ▼
-bootloader/build/efi/BOOTX64.EFI
-        │
-        ▼
-bootloader/build/esp/esp.img
-        │
-        ▼
-QEMU + OVMF
-```
+| Tool | Role |
+| --- | --- |
+| `x86_64-w64-mingw32-gcc` | Build the PE/COFF UEFI application |
+| `gcc` | Compile freestanding kernel C |
+| `nasm` | Assemble x86-64 entry and low-level routines |
+| `make` | Resolve source dependencies and orchestrate targets |
 
-## Compiler
+The bootloader and kernel are separate binaries with different platform
+assumptions. Do not substitute the host compiler for the MinGW compiler when
+producing the UEFI executable.
 
-The bootloader is compiled using:
+## Targets
 
-```text
-x86_64-w64-mingw32-gcc
-```
+Run these commands from the repository root:
 
-Compilation uses freestanding mode:
-
-```text
--ffreestanding
-```
-
-The final UEFI application is linked as a PE/COFF executable with the UEFI subsystem and `efi_main` entry point.
-
-## Build Commands
-
-Build the bootloader:
-
-```bash
-make
-```
-
-Clean generated bootloader artifacts:
-
-```bash
+```sh
+make          # Build bootloader and kernel
+make help     # Show supported targets
+make bootloader
+make kernel
 make clean
+make check-c
 ```
 
-Build and run the bootloader under QEMU:
+The default target is `all`. C compiler dependency files are generated with
+`-MMD -MP` and included by Make so header changes trigger recompilation.
 
-```bash
-make run
-```
+`make check-c` runs warning-as-error syntax checks for all C translation units
+using the host GCC. The bootloader pass uses `-fshort-wchar` to model UEFI's
+16-bit `CHAR16` string literals. This check is useful for quick feedback but
+does not validate target-specific code generation, assembly, linking, or boot
+behavior.
 
-## Build Artifacts
+## Outputs
 
-Generated files are stored under:
+- `bootloader/build/efi/BOOTX64.EFI` — UEFI application.
+- `kernel/build/bin/kernel.elf` — ELF64 kernel.
+- `bootloader/build/obj/` and `kernel/build/obj/` — intermediate objects and
+  dependency files.
+- `bootloader/build/esp/` — generated EFI System Partition image.
 
-```text
-bootloader/build/
-├── obj/
-│   ├── main.o
-│   └── console.o
-├── efi/
-│   └── BOOTX64.EFI
-└── esp/
-    └── esp.img
-```
+Generated build outputs should not be committed.
 
-The `build/` directory contains generated artifacts and is not part of the bootloader source tree.
+## Diagnostics
 
-## ESP Preparation
+Both C compilation paths enable common warnings (`-Wall`, `-Wextra`,
+`-Wformat=2`, `-Wundef`, and `-Wstrict-prototypes`). Warnings are not promoted
+to errors by default because compiler versions and firmware headers can vary;
+contributors should nevertheless resolve newly introduced warnings.
 
-The ESP image is automatically prepared by:
+## QEMU workflow
 
-```text
-scripts/build-esp.sh
-```
+`make run` builds the project, creates or updates the ESP image, and launches
+QEMU using `scripts/run-qemu.sh`. The current scripts assume a Linux host,
+loop-device mount support, `sudo`, `mkfs.fat`, QEMU, and the OVMF firmware path
+documented in the root README.
 
-The script:
-
-1. Creates the ESP image when required.
-2. Formats it as FAT32.
-3. Mounts the image.
-4. Creates the UEFI boot directory.
-5. Installs `BOOTX64.EFI`.
-6. Unmounts the image.
-
-The resulting boot path is:
-
-```text
-EFI/BOOT/BOOTX64.EFI
-```
-
-## QEMU
-
-The bootloader is tested using QEMU with OVMF as the UEFI firmware environment.
-
-QEMU execution is handled by:
-
-```text
-scripts/run-qemu.sh
-```
-
-The complete development workflow is therefore:
-
-```text
-make run
-    │
-    ▼
-Build bootloader
-    │
-    ▼
-Prepare ESP
-    │
-    ▼
-Launch QEMU + OVMF
-```
+Review `scripts/build-esp.sh` before use: it mounts a disk image and invokes
+privileged filesystem operations. Host distributions may package OVMF at a
+different path; adjust the run script for the local installation rather than
+assuming the path is universal.
