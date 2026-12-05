@@ -310,3 +310,103 @@ Cleanup:
 
     return Status;
 }
+
+
+/*
+ * Launch a registered UEFI boot option using its original device path.
+ * The caller owns DevicePath and keeps it alive through LoadImage().
+ */
+EFI_STATUS BootActionLaunchDevicePath(
+    EFI_HANDLE ParentImageHandle,
+    EFI_DEVICE_PATH_PROTOCOL *DevicePath,
+    EFI_SYSTEM_TABLE *SystemTable
+)
+{
+    if (ParentImageHandle == NULL || DevicePath == NULL ||
+        SystemTable == NULL || SystemTable->BootServices == NULL) {
+        return EFI_INVALID_PARAMETER;
+    }
+
+    EFI_BOOT_SERVICES *BootServices = SystemTable->BootServices;
+    if (BootServices->LoadImage == NULL ||
+        BootServices->StartImage == NULL ||
+        BootServices->UnloadImage == NULL) {
+        return EFI_UNSUPPORTED;
+    }
+
+    EFI_HANDLE ChildImageHandle = NULL;
+    EFI_STATUS Status = BootServices->LoadImage(
+        TRUE, ParentImageHandle, DevicePath, NULL, 0, &ChildImageHandle
+    );
+    if (Status != EFI_SUCCESS) return Status;
+
+    UINTN ExitDataSize = 0;
+    CHAR16 *ExitData = NULL;
+    Status = BootServices->StartImage(
+        ChildImageHandle, &ExitDataSize, &ExitData
+    );
+
+    if (ExitData != NULL && BootServices->FreePool != NULL) {
+        BootServices->FreePool(ExitData);
+    }
+
+    (void)BootServices->UnloadImage(ChildImageHandle);
+    return Status;
+}
+
+
+/*
+ * Ask firmware to enter its setup UI on the next reboot. UEFI exposes this
+ * through the OsIndications global variable; it is not a universal immediate
+ * setup-screen call. BootOrder and Boot#### are never modified.
+ */
+EFI_STATUS BootActionFirmwareSettings(EFI_SYSTEM_TABLE *SystemTable)
+{
+    static EFI_GUID GlobalVariableGuid = {
+        0x8BE4DF61, 0x93CA, 0x11D2,
+        {0xAA, 0x0D, 0x00, 0xE0, 0x98, 0x03, 0x2B, 0x8C}
+    };
+    CHAR16 SupportedName[] = L"OsIndicationsSupported";
+    CHAR16 IndicationsName[] = L"OsIndications";
+    UINT64 Supported = 0;
+    UINT64 Indications = 0;
+    UINTN Size = sizeof(UINT64);
+    UINT32 Attributes = 0;
+
+    if (SystemTable == NULL || SystemTable->RuntimeServices == NULL ||
+        SystemTable->RuntimeServices->GetVariable == NULL ||
+        SystemTable->RuntimeServices->SetVariable == NULL) {
+        return EFI_UNSUPPORTED;
+    }
+
+    EFI_STATUS Status = SystemTable->RuntimeServices->GetVariable(
+        SupportedName, &GlobalVariableGuid, NULL, &Size, &Supported
+    );
+    if (Status != EFI_SUCCESS) return Status;
+
+    /* EFI_OS_INDICATIONS_BOOT_TO_FW_UI is bit zero. */
+    if ((Supported & 1ULL) == 0) return EFI_UNSUPPORTED;
+
+    Size = sizeof(UINT64);
+    Status = SystemTable->RuntimeServices->GetVariable(
+        IndicationsName, &GlobalVariableGuid, &Attributes, &Size, &Indications
+    );
+    if (Status != EFI_SUCCESS && Status != EFI_NOT_FOUND) return Status;
+
+    Indications |= 1ULL;
+    Attributes = 7; /* NON_VOLATILE | BOOTSERVICE_ACCESS | RUNTIME_ACCESS */
+
+    Status = SystemTable->RuntimeServices->SetVariable(
+        IndicationsName, &GlobalVariableGuid, Attributes,
+        sizeof(Indications), &Indications
+    );
+    if (Status != EFI_SUCCESS) return Status;
+
+    if (SystemTable->RuntimeServices->ResetSystem != NULL) {
+        SystemTable->RuntimeServices->ResetSystem(
+            EfiResetCold, EFI_SUCCESS, 0, NULL
+        );
+    }
+
+    return EFI_UNSUPPORTED;
+}

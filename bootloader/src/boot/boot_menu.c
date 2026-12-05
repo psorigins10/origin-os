@@ -211,6 +211,9 @@ static void AddMenuEntry(
     Entry->Name[i] = L'\0';
     Entry->Path[0] = L'\0';
     Entry->DeviceHandle = NULL;
+    Entry->DevicePath = NULL;
+    Entry->DevicePathSize = 0;
+    Entry->BootNumber = 0;
     Entry->Type = Type;
 
     Menu->Count++;
@@ -722,6 +725,7 @@ static UINT32 UiTypeColor(BOOT_ENTRY_TYPE Type)
         case BOOT_ENTRY_REBOOT:          return COL_WARN;
         case BOOT_ENTRY_SHUTDOWN:        return COL_ERR;
         case BOOT_ENTRY_FIRMWARE:        return COL_TEAL;
+        case BOOT_ENTRY_FIRMWARE_SETTINGS: return COL_TEAL;
         default:                         return COL_MUTED;
     }
 }
@@ -733,7 +737,8 @@ static const CHAR16 *UiTypeTag(BOOT_ENTRY_TYPE Type)
         case BOOT_ENTRY_EFI_APPLICATION: return L"EFI";
         case BOOT_ENTRY_REBOOT:          return L"POWER";
         case BOOT_ENTRY_SHUTDOWN:        return L"POWER";
-        case BOOT_ENTRY_FIRMWARE:        return L"FW";
+        case BOOT_ENTRY_FIRMWARE:        return L"UEFI";
+        case BOOT_ENTRY_FIRMWARE_SETTINGS: return L"SETUP";
         default:                         return L"";
     }
 }
@@ -745,7 +750,8 @@ static const CHAR16 *UiTypeName(BOOT_ENTRY_TYPE Type)
         case BOOT_ENTRY_EFI_APPLICATION: return L"UEFI APPLICATION";
         case BOOT_ENTRY_REBOOT:          return L"SYSTEM RESTART";
         case BOOT_ENTRY_SHUTDOWN:        return L"SYSTEM SHUTDOWN";
-        case BOOT_ENTRY_FIRMWARE:        return L"FIRMWARE";
+        case BOOT_ENTRY_FIRMWARE:        return L"UEFI BOOT OPTION";
+        case BOOT_ENTRY_FIRMWARE_SETTINGS: return L"FIRMWARE SETUP";
         default:                         return L"UNKNOWN";
     }
 }
@@ -1661,6 +1667,14 @@ static BOOLEAN UiActivate(
             UiSetToast(U, L"SHUTDOWN FAILED", COL_ERR, TRUE);
             break;
 
+        case BOOT_ENTRY_FIRMWARE_SETTINGS:
+
+            UiSetToast(U, L"REQUESTING FIRMWARE SETUP", COL_INFO, TRUE);
+            Status = BootActionFirmwareSettings(SystemTable);
+            UiSetToast(U, L"FIRMWARE SETUP REQUEST FAILED", COL_ERR, TRUE);
+            (void)Status;
+            break;
+
         case BOOT_ENTRY_EFI_APPLICATION:
 
             UiSetToast(U, L"LAUNCHING EFI APPLICATION", COL_INFO, TRUE);
@@ -1679,8 +1693,27 @@ static BOOLEAN UiActivate(
                 UiSetToast(U, L"EFI APPLICATION LAUNCH FAILED", COL_ERR, FALSE);
             }
 
-            /* The application may have changed the screen */
+            UiRecover(SystemTable, U, Menu);
+            break;
 
+        case BOOT_ENTRY_FIRMWARE:
+
+            UiSetToast(U, L"STARTING FIRMWARE BOOT ENTRY", COL_INFO, TRUE);
+
+            Status = BootActionLaunchDevicePath(
+                ImageHandle,
+                Entry->DevicePath,
+                SystemTable
+            );
+
+            if (Status == EFI_SUCCESS) {
+                UiSetToast(U, L"BOOT APPLICATION RETURNED", COL_OK, FALSE);
+            }
+            else {
+                UiSetToast(U, L"FIRMWARE ENTRY FAILED TO START", COL_ERR, FALSE);
+            }
+
+            /* Rebuild the screen if the selected EFI app returns. */
             UiRecover(SystemTable, U, Menu);
             break;
 
@@ -1745,7 +1778,13 @@ EFI_STATUS BootMenuRun(
         BOOT_ENTRY_SHUTDOWN
     );
 
-    /* Discover external EFI applications */
+    AddMenuEntry(
+        &Menu,
+        L"FIRMWARE SETUP",
+        BOOT_ENTRY_FIRMWARE_SETTINGS
+    );
+
+    /* Discover firmware BootOrder entries and fallback EFI applications */
 
     Status = BootDiscoveryScan(
         SystemTable,

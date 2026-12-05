@@ -12,7 +12,8 @@ typedef enum {
     BOOT_ENTRY_EFI_APPLICATION,
     BOOT_ENTRY_FIRMWARE,
     BOOT_ENTRY_REBOOT,
-    BOOT_ENTRY_SHUTDOWN
+    BOOT_ENTRY_SHUTDOWN,
+    BOOT_ENTRY_FIRMWARE_SETTINGS
 } BOOT_ENTRY_TYPE;
 
 typedef struct {
@@ -20,6 +21,9 @@ typedef struct {
     CHAR16 Path[260];
 
     EFI_HANDLE DeviceHandle;
+    EFI_DEVICE_PATH_PROTOCOL *DevicePath;
+    UINTN DevicePathSize;
+    UINT16 BootNumber;
 
     BOOT_ENTRY_TYPE Type;
 } BOOT_MENU_ENTRY;
