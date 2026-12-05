@@ -6,14 +6,19 @@
  *
  * Configures the UART so the kernel can transmit
  * characters through the serial port.
+ *
+ * The implementation uses polling and does not require interrupts.
+ * Transmission is best-effort: a bounded wait prevents an unavailable
+ * UART from stalling early boot or fatal-error reporting.
  */
 void serial_init(void);
 
 /*
  * Transmit a single character through the serial port.
  *
- * Waits until the UART is ready to accept a character,
- * then writes the character to its transmit register.
+ * Waits for the UART transmit-holding register to become ready, subject
+ * to an implementation-defined polling limit. The character is dropped
+ * if the device does not become ready before that limit.
  *
  * @param character The character to transmit.
  */
