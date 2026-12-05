@@ -6,6 +6,7 @@
 
 EFI_STATUS BootActionReboot(EFI_SYSTEM_TABLE *SystemTable);
 EFI_STATUS BootActionShutdown(EFI_SYSTEM_TABLE *SystemTable);
+EFI_STATUS BootActionFirmwareSettings(EFI_SYSTEM_TABLE *SystemTable);
 
 EFI_STATUS BootActionLaunch(
     EFI_HANDLE ParentImageHandle,
