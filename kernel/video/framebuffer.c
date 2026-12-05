@@ -9,6 +9,21 @@ static ORIGIN_BOOT_INFO *g_fb;
  */
 void framebuffer_init(ORIGIN_BOOT_INFO *boot_info)
 {
+    /*
+     * Reject incomplete descriptors before retaining the pointer.
+     * In particular, the pitch must cover the visible width.
+     */
+    if (boot_info == 0 ||
+        boot_info->fb_base == 0 ||
+        boot_info->fb_width == 0 ||
+        boot_info->fb_height == 0 ||
+        boot_info->fb_pixels_per_scanline < boot_info->fb_width ||
+        boot_info->fb_size < sizeof(uint32_t))
+    {
+        g_fb = 0;
+        return;
+    }
+
     g_fb = boot_info;
 }
 
@@ -30,10 +45,22 @@ static void put_pixel(
     if (x >= g_fb->fb_width || y >= g_fb->fb_height)
         return;
 
+    /*
+     * Calculate the pitch-based offset in 64 bits.  The boot protocol
+     * stores dimensions in 32-bit fields, whose product can overflow
+     * a 32-bit intermediate on large framebuffers.
+     */
+    const uint64_t pixel_index =
+        (uint64_t)y * g_fb->fb_pixels_per_scanline + x;
+    const uint64_t pixel_count = g_fb->fb_size / sizeof(uint32_t);
+
+    if (pixel_index >= pixel_count)
+        return;
+
     volatile uint32_t *fb =
         (volatile uint32_t *)(uintptr_t)g_fb->fb_base;
 
-    fb[y * g_fb->fb_pixels_per_scanline + x] = color;
+    fb[pixel_index] = color;
 }
 
 /*
@@ -47,6 +74,10 @@ static void draw_char(
     uint32_t color
 )
 {
+    if (g_fb == 0 || scale == 0 ||
+        scale > g_fb->fb_width || scale > g_fb->fb_height)
+        return;
+
     if ((unsigned char)character >= 128)
         return;
 
@@ -62,11 +93,18 @@ static void draw_char(
                 {
                     for (uint32_t dx = 0; dx < scale; dx++)
                     {
-                        put_pixel(
-                            x + col * scale + dx,
-                            y + row * scale + dy,
-                            color
-                        );
+                        const uint64_t pixel_x =
+                            (uint64_t)x + (uint64_t)col * scale + dx;
+                        const uint64_t pixel_y =
+                            (uint64_t)y + (uint64_t)row * scale + dy;
+
+                        if (pixel_x < g_fb->fb_width &&
+                            pixel_y < g_fb->fb_height)
+                        {
+                            put_pixel((uint32_t)pixel_x,
+                                      (uint32_t)pixel_y,
+                                      color);
+                        }
                     }
                 }
             }
@@ -90,15 +128,21 @@ void framebuffer_draw_string(
 
     while (*string != '\0')
     {
-        draw_char(
-            *string,
-            x,
-            y,
-            scale,
-            color
-        );
+        /* Stop once the next glyph is wholly beyond the visible area. */
+        if (g_fb == 0 || (uint64_t)x >= g_fb->fb_width)
+            break;
 
-        x += 8 * scale;
+        draw_char(*string, x, y, scale, color);
+
+        /*
+         * Advance in a wide type so a large scale cannot wrap the
+         * cursor back to the left edge and draw over earlier pixels.
+         */
+        const uint64_t next_x = (uint64_t)x + 8U * scale;
+        if (next_x > UINT32_MAX)
+            break;
+
+        x = (uint32_t)next_x;
         string++;
     }
 }
