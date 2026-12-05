@@ -37,3 +37,31 @@ The exact order matters: early code must not use bootloader-provided resources b
 - The kernel currently halts after displaying its ready message. A scheduler, user-mode execution, and general interrupt-driven operation are not described here as implemented.
 
 When changing the kernel, update these documents alongside the code so they continue to describe observable behavior rather than intended future behavior.
+
+
+## Initialization ordering
+
+The early kernel sequence is intentionally ordered around hardware
+dependencies:
+
+1. Initialize COM1 so subsequent failures can be reported without relying on
+   the framebuffer.
+2. Validate the boot-information pointer and protocol magic/version.
+3. Initialize the framebuffer and text console.
+4. Initialize the GDT and TSS.
+5. Initialize and load the IDT.
+6. Emit the ready banner and enter the early idle loop.
+
+The GDT/TSS step must precede IDT activation because the double-fault gate
+selects IST1. IST1 is backed by a dedicated stack whose top is stored in the
+TSS; the task register must therefore reference the initialized TSS before
+that gate is used. The current double-fault assembly entry intentionally halts
+rather than entering the common C exception dispatcher.
+
+## Early-console limitations
+
+The framebuffer console currently provides basic character and string drawing.
+It does not yet implement terminal scrolling, a line editor, Unicode rendering,
+or a general-purpose terminal escape-sequence parser. Drawing operations are
+bounded by the framebuffer descriptor and silently clip pixels outside the
+visible surface.
