@@ -20,6 +20,9 @@ typedef struct {
     CHAR16 Path[260];
 
     EFI_HANDLE DeviceHandle;
+    EFI_DEVICE_PATH_PROTOCOL *DevicePath;
+    UINTN DevicePathSize;
+    UINT16 BootNumber;
 
     BOOT_ENTRY_TYPE Type;
 } BOOT_MENU_ENTRY;
