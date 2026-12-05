@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all bootloader kernel clean run debug debug-gdb
+.PHONY: all bootloader kernel clean run debug debug-gdb check-c help
 
 # ---------------------------------------------------------------------------
 # Toolchain
@@ -22,10 +22,12 @@ KERNEL_INC := -Ikernel/include
 # Compiler and linker flags
 # ---------------------------------------------------------------------------
 
-BOOT_CFLAGS  := -ffreestanding $(SHARED_INC) $(BOOT_INC) -MMD -MP
+COMMON_WARNINGS := -Wall -Wextra -Wformat=2 -Wundef -Wstrict-prototypes
+
+BOOT_CFLAGS  := -ffreestanding $(COMMON_WARNINGS) $(SHARED_INC) $(BOOT_INC) -MMD -MP
 BOOT_LDFLAGS := -nostdlib -Wl,--subsystem,10 -Wl,--entry,efi_main
 
-KERNEL_CFLAGS := -g -ffreestanding -fno-pie -fno-stack-protector \
+KERNEL_CFLAGS := -g $(COMMON_WARNINGS) -ffreestanding -fno-pie -fno-stack-protector \
                  -mno-red-zone $(SHARED_INC) $(KERNEL_INC) -MMD -MP
 
 KERNEL_LDFLAGS := -nostdlib -nodefaultlibs -nostartfiles -no-pie \
@@ -194,3 +196,25 @@ debug: all
 	@mkdir -p bootloader/build/esp
 	./scripts/build-esp.sh
 	./scripts/debug-qemu.sh
+# ---------------------------------------------------------------------------
+# Source-level validation (does not replace a target-toolchain build)
+# ---------------------------------------------------------------------------
+
+check-c:
+	./scripts/check-c-syntax.sh
+
+# ---------------------------------------------------------------------------
+# Help
+# ---------------------------------------------------------------------------
+
+help:
+	@echo "ORIGIN OS build targets:"
+	@echo "  all         Build the UEFI bootloader and kernel (default)"
+	@echo "  bootloader  Build BOOTX64.EFI"
+	@echo "  kernel      Build the ELF64 kernel"
+	@echo "  run         Build, create the ESP image, and launch QEMU"
+	@echo "  debug       Build, create the ESP image, and launch QEMU with GDB"
+	@echo "  debug-gdb   Attach GDB using scripts/kernel.gdb"
+	@echo "  clean       Remove generated build artifacts"
+	@echo "  check-c     Run host-compiler C syntax checks"
+	@echo "  help        Display this help"
