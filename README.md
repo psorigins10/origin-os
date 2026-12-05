@@ -74,70 +74,32 @@ The exact boot protocol and firmware hand-off are documented in
 
 ## Build requirements
 
-The top-level build expects the following tools:
+The build system supports Linux, native Windows 10/11 (through the MSYS2
+UCRT64 environment), and WSL2. All three produce the same UEFI bootloader,
+ELF64 kernel, and FAT32 ESP image. Native Windows uses Clang/LLD for the ELF
+kernel and MinGW-w64 GCC for the UEFI application; Linux and WSL2 use host GCC
+for the kernel.
 
-- `x86_64-w64-mingw32-gcc` — UEFI bootloader compiler
-- `gcc` — freestanding kernel compiler
-- `nasm` — x86-64 assembly
-- GNU Make and a POSIX-compatible shell
+See [Cross-platform build setup](docs/development/cross-platform-build.md)
+for installation instructions, toolchain configuration, QEMU/OVMF setup, and
+troubleshooting.
 
-For the QEMU workflow, also install:
-
-- `qemu-system-x86_64`
-- OVMF/EDK2 firmware (the supplied run script currently expects
-  `/usr/share/edk2/x64/OVMF_CODE.4m.fd`)
-- `dosfstools` (`mkfs.fat`)
-- `mount` and `sudo` access for creating the FAT EFI System Partition image
-
-Build the bootloader and kernel:
-
-```sh
-make
-```
-
-List available targets and run host-compiler C syntax checks:
+Common commands from the repository root:
 
 ```sh
 make help
-make check-c
+make                 # Build UEFI bootloader and kernel
+make check-c         # Run host-compiler syntax checks
+make esp             # Create the FAT32 EFI System Partition image
+make run             # Build and launch QEMU
+make debug           # Launch QEMU paused for GDB
+make clean           # Remove generated artifacts
 ```
 
-`make check-c` is a fast source-level check. It does not replace building with
-the required MinGW/NASM toolchain or booting the resulting image.
-
-Remove generated artifacts:
-
-```sh
-make clean
-```
-
-The build outputs are written beneath `bootloader/build/` and `kernel/build/`.
-These directories are generated and should not be committed.
-
-## Run in QEMU
-
-```sh
-make run
-```
-
-The ESP image helper mounts a disk image and therefore requires permission to
-mount loop devices. Review `scripts/build-esp.sh` before running it on a host
-with different mount policies or firmware paths.
-
-For debugging, use:
-
-```sh
-make debug
-```
-
-The GDB helper is:
-
-```sh
-make debug-gdb
-```
-
-See [Build and development](docs/boot/development/build-system.md) and
-[Debugging](docs/boot/development/debugging.md) for details.
+ESP creation uses `mtools`; it does not mount a loop device and does not require
+administrator privileges. QEMU and OVMF are needed only for emulator targets.
+Build outputs are written beneath `bootloader/build/` and `kernel/build/` and
+should not be committed.
 
 ## Documentation
 
