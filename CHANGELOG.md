@@ -8,6 +8,14 @@ promise.
 
 ### Improved
 
+- Added a shared host utility for portable directory creation, cleanup, FAT32
+  ESP image creation, and QEMU launch across Linux, native Windows, and WSL2.
+- Replaced privileged loop-device ESP mounting with `mtools` image population;
+  `make esp`, `make run`, and `make debug` no longer require administrator access.
+- Added native Windows toolchain defaults using MinGW-w64 for UEFI and
+  ELF-targeting Clang/LLD for the kernel.
+- Added Windows command wrappers, cross-platform setup documentation, and
+  Linux/Windows GitHub Actions build jobs.
 - Standardized root-level project, contribution, and documentation guidance.
 - Added editor configuration and a shared C formatting profile.
 - Added pull-request and issue templates plus a security reporting policy.
