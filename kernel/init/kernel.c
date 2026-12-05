@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "origin/boot/boot_info.h"
+#include "origin/mm/memory_map.h"
 #include "origin/video/framebuffer.h"
 #include "origin/printk/printk.h"
 #include "origin/console/console.h"
@@ -67,28 +68,48 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     }
 
     /*
-     * Initialize the framebuffer and console only after the basic
-     * boot information checks have succeeded.
+     * Import the final UEFI memory map before any future subsystem asks
+     * for physical pages. The allocator exposes only conventional RAM;
+     * loader-owned and firmware-owned descriptors remain reserved.
      */
-    framebuffer_init(BootInfo);
-    console_init(BootInfo);
+    if (!origin_memory_map_init(BootInfo, NULL))
+    {
+        serial_write("BOOT ERROR: Invalid or unavailable memory map\\n");
+        kernel_halt();
+    }
 
+    printk("[MM] Initializing memory management...\n");
+
+    if (!origin_memory_map_init(BootInfo, NULL)) {
+        printk("[MM] ERROR: Memory map initialization failed!\n");
+        panic("Memory map initialization failed");
+    }
+    
+    printk("[MM] Memory map initialized successfully.\n");
+    
     /*
-     * Load the GDT and TSS before installing IDT gates that select IST1.
-     * The double-fault stack pointer is stored in the TSS, so the task
-     * register must be loaded before that interrupt gate can be used.
-     */
-    gdt_init();
-    idt_init();
-
-    /* Display the kernel's initial ready screen. */
-    console_clear();
-
-    console_headLine(
-        "Welcome to ORIGIN OS",
-        40,
-        40,
-        3,
+    * Initialize the framebuffer and console only after the basic
+    * boot information checks and memory-map import have succeeded.
+    */
+   framebuffer_init(BootInfo);
+   console_init(BootInfo);
+   
+   /*
+   * Load the GDT and TSS before installing IDT gates that select IST1.
+   * The double-fault stack pointer is stored in the TSS, so the task
+   * register must be loaded before that interrupt gate can be used.
+   */
+  gdt_init();
+  idt_init();
+  
+  /* Display the kernel's initial ready screen. */
+  console_clear();
+  
+  console_headLine(
+      "Welcome to ORIGIN OS",
+      40,
+      40,
+      3,
         ORIGIN_COLOR_WHITE
     );
 
