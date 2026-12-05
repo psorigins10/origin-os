@@ -1,8 +1,14 @@
 #include "origin/drivers/serial/serial.h"
 #include "origin/arch/x86_64/port_io.h"
 
-// COM1's base I/O port address.
+/*
+ * COM1 is the conventional first PC UART.  Early boot and panic paths
+ * deliberately use polling so they do not depend on interrupts.
+ */
 #define COM1_BASE 0x3F8
+
+/* Bound polling when firmware or virtual hardware has no usable UART. */
+#define SERIAL_TX_POLL_LIMIT 1000000U
 
 void serial_init(void) {
     // Disable all UART interrupts during initialization.
@@ -27,13 +33,22 @@ void serial_init(void) {
 }
 
 void serial_write_char(const char character) {
-    while((inb(COM1_BASE + 5) & 0x20) == 0) {
-        // Wait until the UART can accept another character.
+    /*
+     * Diagnostic output is best-effort.  Do not let an absent or
+     * unresponsive UART deadlock kernel startup or panic reporting.
+     */
+    for (uint32_t attempt = 0; attempt < SERIAL_TX_POLL_LIMIT; ++attempt) {
+        if ((inb(COM1_BASE + 5) & 0x20) != 0) {
+            outb(COM1_BASE, (uint8_t)character);
+            return;
+        }
     }
-    outb(COM1_BASE, (uint8_t)character);
 }
 
 void serial_write(const char *message) {
+    if (message == 0)
+        return;
+
     while(*message != '\0') {
         serial_write_char(*message);
         message++;
