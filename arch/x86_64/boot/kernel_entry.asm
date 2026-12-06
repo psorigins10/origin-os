@@ -1,25 +1,28 @@
-; ORIGIN OS — x86-64 kernel entry point.
 ;
-; Establishes the kernel stack, initializes the GDT/TSS,
-; and transfers control to the C kernel entry point.
+; ORIGIN OS
+; x86-64 Operating System
+;
+; Copyright (c) 2026 ORIGIN OS Contributors
+;
+; Author:     Parav Sharma (PSOrigins)
+; Contact:    psorigins10@gmail.com
+;
+; Licensed under the Apache License, Version 2.0.
+; See the LICENSE file in the project root for details.
+;
+; SPDX-License-Identifier: Apache-2.0
+;
 
 bits 64
 default rel
 
-; ---------------------------------------------------------------------------
-; Kernel stack
-; ---------------------------------------------------------------------------
-
 section .bss
 
+; Reserve a 16 KiB bootstrap stack for kernel initialization.
 align 16
 stack_bottom:
-    resb 16384                 ; Reserve a 16 KiB kernel bootstrap stack.
+    resb 16384
 stack_top:
-
-; ---------------------------------------------------------------------------
-; Kernel entry
-; ---------------------------------------------------------------------------
 
 section .text
 
@@ -27,33 +30,37 @@ global kernel_entry
 extern gdt_init
 extern kernel_main
 
+; Kernel entry point.
+;
+; Establishes the bootstrap stack, initializes the GDT and TSS,
+; and transfers execution to the C kernel entry point.
+;
+; The bootloader-provided BootInfo pointer arrives in RDI according
+; to the x86-64 System V ABI.
 kernel_entry:
-    cli                        ; Disable maskable interrupts during setup.
+    ; Disable maskable interrupts during early initialization.
+    cli
 
     ; Establish a known stack and frame-pointer state.
     lea rsp, [stack_top]
     xor rbp, rbp
 
-    ; Preserve the bootloader-provided BootInfo pointer.
-    ; RDI is the first argument register in the x86-64 System V ABI.
-    ;
-    ; RSP is 16-byte aligned here. Subtracting 16 reserves an aligned
-    ; stack slot without changing RSP's alignment before either call.
+    ; Preserve the BootInfo pointer across the GDT initialization call.
     sub rsp, 16
     mov [rsp], rdi
 
-    ; Initialize the GDT and TSS before entering C kernel code.
+    ; Initialize the Global Descriptor Table and Task State Segment.
     call gdt_init
 
-    ; Restore the BootInfo pointer as kernel_main's first argument.
+    ; Restore BootInfo as the first argument to kernel_main.
     mov rdi, [rsp]
     add rsp, 16
 
-    ; Enter the main kernel initialization routine.
+    ; Transfer control to the main kernel initialization routine.
     call kernel_main
 
 .hang:
-    ; kernel_main should not return. Halt safely if it does.
+    ; Halt safely if kernel_main unexpectedly returns.
     cli
     hlt
     jmp .hang

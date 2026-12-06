@@ -1,9 +1,16 @@
 /*
- * ORIGIN OS — x86-64 Global Descriptor Table (GDT).
+ * ORIGIN OS
+ * x86-64 Operating System
  *
- * Initializes the kernel code/data descriptors and the 64-bit
- * Task State Segment (TSS). The TSS provides IST1, which the IDT
- * uses to give the double-fault handler a dedicated stack.
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #include <stddef.h>
@@ -12,46 +19,47 @@
 #include <origin/arch/x86_64/gdt/gdt.h>
 #include <origin/arch/x86_64/gdt/tss.h>
 
+/* Size of the dedicated double-fault interrupt stack. */
 #define IST_STACK_SIZE (16U * 1024U)
 
-/* Assembly helpers for loading and inspecting descriptor registers. */
+/* Assembly routines for loading and inspecting descriptor registers. */
 extern void gdt_load(const void *pointer);
 extern void gdt_read(void *buffer);
 extern void tss_load(uint16_t selector);
 extern uint16_t tss_read(void);
 
 /*
- * GDTR format in 64-bit mode:
- *   limit: 16 bits
- *   base:  64 bits
+ * GDTR pseudo-descriptor format in 64-bit mode.
  *
- * The packed attribute is required because the CPU expects a
- * 10-byte pseudo-descriptor.
+ * The packed layout contains a 16-bit limit followed by a
+ * 64-bit base address, for a total size of 10 bytes.
  */
 typedef struct {
     uint16_t limit;
     uint64_t base;
 } __attribute__((packed)) GDT_POINTER;
 
-_Static_assert(sizeof(GDT_POINTER) == 10,
-    "GDT pointer must be 10 bytes");
+_Static_assert(
+    sizeof(GDT_POINTER) == 10,
+    "GDT pointer must be 10 bytes"
+);
 
-/* The TSS must remain at a stable address after its descriptor is set. */
+/* Keep the TSS at a stable, 16-byte-aligned address. */
 static ORIGIN_TSS tss __attribute__((aligned(16)));
 
-/* Dedicated stack for the double-fault handler's IST1 entry. */
+/* Dedicated stack used by the double-fault handler through IST1. */
 static uint8_t double_fault_stack[IST_STACK_SIZE]
     __attribute__((aligned(16)));
 
 /*
- * GDT layout:
- *   Entry 0 (0x00): null descriptor
- *   Entry 1 (0x08): 64-bit kernel code segment
- *   Entry 2 (0x10): kernel data segment
- *   Entries 3-4 (0x18): 64-bit TSS descriptor
+ * GDT descriptor layout:
  *
- * The TSS descriptor occupies 16 bytes, unlike ordinary segment
- * descriptors, which occupy 8 bytes.
+ * Entry 0 (0x00): Null descriptor.
+ * Entry 1 (0x08): 64-bit kernel code segment.
+ * Entry 2 (0x10): Kernel data segment.
+ * Entries 3-4 (0x18): 64-bit TSS descriptor.
+ *
+ * A 64-bit TSS descriptor occupies two consecutive 8-byte entries.
  */
 static uint64_t gdt[5] __attribute__((aligned(8))) = {
     0x0000000000000000ULL, /* 0x00: Null descriptor. */
@@ -61,14 +69,15 @@ static uint64_t gdt[5] __attribute__((aligned(8))) = {
     0x0000000000000000ULL  /* 0x20: TSS descriptor, high half. */
 };
 
-/* GDTR value passed to the assembly loader. */
+/* GDTR pseudo-descriptor supplied to the assembly loader. */
 static GDT_POINTER gdt_pointer;
 
 /*
- * Encode a 64-bit TSS descriptor into two consecutive GDT entries.
+ * Encodes a 64-bit TSS descriptor into two consecutive GDT entries.
  *
- * base:  Address of the TSS structure.
- * limit: Last valid byte offset within the TSS.
+ * descriptor: Destination for the two descriptor halves.
+ * base:       Linear address of the TSS.
+ * limit:      Last valid byte offset within the TSS.
  */
 static void gdt_set_tss_descriptor(
     uint64_t *descriptor,
@@ -79,13 +88,22 @@ static void gdt_set_tss_descriptor(
     uint64_t low = 0;
     uint64_t high = 0;
 
+    /* Encode the lower 16 bits of the descriptor limit. */
     low |= (uint64_t)(limit & 0xFFFFU);
+
+    /* Encode the lower 24 bits of the TSS base address. */
     low |= (uint64_t)(base & 0xFFFFFFU) << 16;
-    low |= (uint64_t)0x89U << 40; /* Present, DPL 0, available 64-bit TSS. */
+
+    /* Set the descriptor type, privilege level, and present bit. */
+    low |= (uint64_t)0x89U << 40;
+
+    /* Encode the upper four bits of the descriptor limit. */
     low |= (uint64_t)((limit >> 16) & 0x0FU) << 48;
+
+    /* Encode bits 24-31 of the TSS base address. */
     low |= (uint64_t)((base >> 24) & 0xFFU) << 56;
 
-    /* Upper 32 bits of the 64-bit TSS base address. */
+    /* Encode the upper 32 bits of the TSS base address. */
     high = (uint64_t)(base >> 32);
 
     descriptor[0] = low;
@@ -93,55 +111,57 @@ static void gdt_set_tss_descriptor(
 }
 
 /*
- * Initialize the GDT and TSS, load GDTR, and load the task register.
+ * Initializes the GDT and TSS, loads GDTR, and loads the task register.
  *
- * The assembly loader is responsible for reloading the code segment
- * and the data segment registers as required by the architecture.
+ * The assembly loader also reloads the kernel code and data segment
+ * selectors after installing the new GDT.
  */
 void gdt_init(void)
 {
+    /* Configure the GDTR limit and base address. */
     gdt_pointer.limit = (uint16_t)(sizeof(gdt) - 1U);
     gdt_pointer.base = (uint64_t)(uintptr_t)gdt;
 
-    /* Initialize all TSS fields, including reserved fields, to zero. */
+    /* Initialize the TSS and all reserved fields to zero. */
     tss = (ORIGIN_TSS){0};
 
-    /* No I/O permission bitmap is provided after the TSS structure. */
+    /* Place the I/O bitmap beyond the end of the TSS. */
     tss.iomap_base = (uint16_t)sizeof(ORIGIN_TSS);
 
     /*
-     * The IST stack pointer must point to the stack's top, because
-     * the CPU grows the stack downward.
+     * Configure IST1 to point to the top of the dedicated stack.
+     * The processor grows the stack downward.
      */
     tss.ist1 = (uint64_t)(uintptr_t)
         &double_fault_stack[IST_STACK_SIZE];
 
-    /* The TSS limit is its size minus one. */
+    /* Install the TSS descriptor in GDT entries 3 and 4. */
     gdt_set_tss_descriptor(
         &gdt[3],
         (uintptr_t)&tss,
         (uint32_t)(sizeof(tss) - 1U)
     );
 
-    /* Load GDTR, then load TR with the TSS selector (0x18). */
+    /* Load the GDT and activate the TSS using selector 0x18. */
     gdt_load(&gdt_pointer);
     tss_load(0x18);
 }
 
 /*
- * Debug helper: read GDTR for inspection in GDB.
+ * Reads the current GDTR value for debugger inspection.
  */
 void gdt_debug_read(void)
 {
     GDT_POINTER actual = {0};
+
     gdt_read(&actual);
 
-    /* Keep the local result observable for debugger inspection. */
+    /* Keep the captured descriptor observable during debugging. */
     __asm__ volatile ("" : : "r"(&actual) : "memory");
 }
 
 /*
- * Debug helper: return the current task-register selector.
+ * Returns the currently loaded task-register selector.
  */
 uint16_t gdt_debug_read_tr(void)
 {

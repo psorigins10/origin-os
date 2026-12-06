@@ -1,8 +1,16 @@
 /*
- * ORIGIN OS — x86-64 Interrupt Descriptor Table (IDT).
+ * ORIGIN OS
+ * x86-64 Operating System
  *
- * Builds the IDT, installs handlers for the exceptions currently
- * supported by the kernel, and loads the table using LIDT.
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #include <stddef.h>
@@ -13,18 +21,20 @@
 /*
  * Present, ring-0, 64-bit interrupt gate.
  *
- * DPL 0 restricts software-triggered invocation of these gates
- * to ring 0. Interrupt gates also clear IF on entry.
+ * DPL 0 restricts software-triggered invocation to ring 0.
+ * Interrupt gates also clear IF when the processor enters the handler.
  */
 #define IDT_GATE_PRESENT_RING0_INTERRUPT \
     (ORIGIN_IDT_PRESENT | ORIGIN_IDT_DPL0 | \
      ORIGIN_IDT_INTERRUPT_GATE)
 
-/* The CPU expects each IDT gate to be 16 bytes in 64-bit mode. */
-_Static_assert(sizeof(IDT_GATE) == 16,
-    "x86-64 IDT gate must be 16 bytes");
+/* Verify the architectural size of an x86-64 IDT gate. */
+_Static_assert(
+    sizeof(IDT_GATE) == 16,
+    "x86-64 IDT gate must be 16 bytes"
+);
 
-/* The IDT is aligned to simplify CPU access and inspection. */
+/* Keep the IDT aligned for predictable access and inspection. */
 static IDT_GATE idt[ORIGIN_IDT_ENTRIES]
     __attribute__((aligned(16)));
 
@@ -41,11 +51,11 @@ extern void general_protection_handler(void);
 extern void page_fault_handler(void);
 
 /*
- * Populate one IDT entry.
+ * Configures one IDT entry.
  *
- * vector:          CPU exception or interrupt vector.
- * handler_address: 64-bit address of the entry handler.
- * ist_index:       IST index from 0 to 7; 0 disables IST switching.
+ * vector:          Exception or interrupt vector number.
+ * handler_address: Address of the assembly entry handler.
+ * ist_index:       IST index from 0 to 7; zero disables IST switching.
  */
 static void idt_set_gate(
     uint8_t vector,
@@ -55,38 +65,46 @@ static void idt_set_gate(
 {
     IDT_GATE *gate = &idt[vector];
 
+    /* Encode the lower 16 bits of the handler address. */
     gate->offset_low =
         (uint16_t)(handler_address & 0xFFFF);
 
+    /* Select the kernel code segment from the GDT. */
     gate->selector = ORIGIN_GDT_KERNEL_CODE_SELECTOR;
 
-    /* Only the low three bits encode the IST index. */
+    /* Encode the three-bit Interrupt Stack Table index. */
     gate->ist = ist_index & 0x07;
 
+    /* Configure a present, ring-0 interrupt gate. */
     gate->type_attributes = IDT_GATE_PRESENT_RING0_INTERRUPT;
 
+    /* Encode bits 16-31 of the handler address. */
     gate->offset_middle =
         (uint16_t)((handler_address >> 16) & 0xFFFF);
 
+    /* Encode bits 32-63 of the handler address. */
     gate->offset_high =
         (uint32_t)((handler_address >> 32) & 0xFFFFFFFF);
 
+    /* Reserved field must remain zero. */
     gate->reserved = 0;
 }
 
 /*
- * Initialize and load the IDT.
+ * Initializes and loads the Interrupt Descriptor Table.
  *
- * Unconfigured entries remain absent. Only the exception vectors
- * with implemented handlers are marked present.
+ * Unconfigured entries remain absent. Only vectors with implemented
+ * exception handlers are marked present.
  */
 void idt_init(void)
 {
+    /* Clear all IDT entries before installing handlers. */
     for (size_t i = 0; i < ORIGIN_IDT_ENTRIES; ++i)
     {
         idt[i] = (IDT_GATE){0};
     }
 
+    /* Configure the IDTR pseudo-descriptor. */
     idtr.limit = (uint16_t)(sizeof(idt) - 1);
     idtr.base = (uint64_t)(uintptr_t)idt;
 
@@ -118,16 +136,15 @@ void idt_init(void)
         0
     );
 
-    /* Make the initialized IDT active on this CPU. */
+    /* Activate the initialized IDT on the current CPU. */
     idt_load(&idtr);
 }
 
 /*
- * Debug helper: read the IDTR register into a local structure.
+ * Reads the current IDTR value for debugger inspection.
  *
- * This function is intended for GDB inspection, not normal
- * kernel operation. The compiler barrier keeps the local object's
- * address observable at this point during debugging.
+ * The compiler barrier keeps the local descriptor observable
+ * at this point during debugging.
  */
 void idt_debug_read(void)
 {

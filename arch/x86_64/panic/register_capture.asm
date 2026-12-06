@@ -1,39 +1,57 @@
+;
+; ORIGIN OS
+; x86-64 Operating System
+;
+; Copyright (c) 2026 ORIGIN OS Contributors
+;
+; Author:     Parav Sharma (PSOrigins)
+; Contact:    psorigins10@gmail.com
+;
+; Licensed under the Apache License, Version 2.0.
+; See the LICENSE file in the project root for details.
+;
+; SPDX-License-Identifier: Apache-2.0
+;
+
 bits 64
 
 section .text
+
 global register_capture
 
+;
 ; void register_capture(ORIGIN_REGISTER_CONTEXT *context)
 ;
-; System V AMD64 ABI:
+; Captures a software snapshot of the current register state.
+;
+; x86-64 System V ABI:
 ;   RDI = pointer to ORIGIN_REGISTER_CONTEXT
 ;
-; This is a software snapshot taken at function entry.
-; RDI contains the context pointer, not the caller's
-; pre-call RDI value.
+; RDI contains the context pointer rather than the caller's
+; original RDI value.
 ;
 ; Structure offsets:
-;   RAX             0
-;   RBX             8
-;   RCX            16
-;   RDX            24
-;   RSI            32
-;   RDI            40
-;   RBP            48
-;   R8             56
-;   R9             64
-;   R10            72
-;   R11            80
-;   R12            88
-;   R13            96
-;   R14           104
-;   R15           112
-;   RSP           120
-;   RIP           128
-;   RFLAGS        136
+;   RAX               0
+;   RBX               8
+;   RCX              16
+;   RDX              24
+;   RSI              32
+;   RDI              40
+;   RBP              48
+;   R8               56
+;   R9               64
+;   R10              72
+;   R11              80
+;   R12              88
+;   R13              96
+;   R14             104
+;   R15             112
+;   RSP             120
+;   RIP             128
+;   RFLAGS          136
 ;   exception_vector 144
 ;   error_code       152
-
+;
 register_capture:
     ; Save all 15 general-purpose registers.
     push rax
@@ -52,11 +70,11 @@ register_capture:
     push r14
     push r15
 
-    ; 15 registers * 8 bytes = 120 bytes.
-    ; The saved context pointer is at [rsp + 72].
+    ; Recover the context pointer from the saved register area.
+    ; Fifteen registers occupy 120 bytes; saved RDI is at offset 72.
     mov rdi, [rsp + 72]
 
-    ; Copy saved general-purpose registers.
+    ; Copy the saved general-purpose registers into the context.
     mov rax, [rsp + 112]
     mov [rdi + 0], rax
 
@@ -102,26 +120,24 @@ register_capture:
     mov rax, [rsp]
     mov [rdi + 112], rax
 
-    ; RSP at function entry, before our pushes.
+    ; Record RSP as it was at function entry.
     lea rax, [rsp + 120]
     mov [rdi + 120], rax
 
-    ; The call instruction placed the return address
-    ; at the original stack top.
+    ; The return address represents the caller's continuation point.
     mov rax, [rsp + 120]
     mov [rdi + 128], rax
 
-    ; PUSHFQ captures the entry flags. The instructions
-    ; above (PUSH, MOV, LEA) do not modify RFLAGS.
+    ; Capture the current RFLAGS value.
     pushfq
     pop rax
     mov [rdi + 136], rax
 
-    ; UINT64_MAX means this is not an exception frame.
+    ; Mark this snapshot as unrelated to a CPU exception frame.
     mov qword [rdi + 144], -1
     mov qword [rdi + 152], 0
 
-    ; Restore the saved registers in reverse order.
+    ; Restore the original general-purpose registers.
     pop r15
     pop r14
     pop r13

@@ -1,11 +1,16 @@
 /*
- * ORIGIN OS — x86-64 exception dispatcher.
+ * ORIGIN OS
+ * x86-64 Operating System
  *
- * Receives the register frame prepared by the assembly exception
- * handlers, prints essential diagnostic information, and halts.
+ * Copyright (c) 2026 ORIGIN OS Contributors
  *
- * This implementation is intentionally minimal because exceptions
- * may occur while other kernel subsystems are already failing.
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #include <stdint.h>
@@ -14,12 +19,12 @@
 #include <origin/printk/printk.h>
 
 /*
- * Format a 64-bit value as a fixed-width hexadecimal string.
+ * Formats a 64-bit value as a fixed-width hexadecimal string.
  *
  * Output format: 0x0123456789ABCDEF
  *
- * The destination must provide at least 19 bytes:
- * two prefix characters, 16 hexadecimal digits, and '\0'.
+ * The destination must contain at least 19 bytes:
+ * 2 prefix characters, 16 hexadecimal digits, and a null terminator.
  */
 static void format_hex64(char buffer[19], uint64_t value)
 {
@@ -40,13 +45,12 @@ static void format_hex64(char buffer[19], uint64_t value)
 }
 
 /*
- * Handle a CPU exception.
+ * Dispatches a CPU exception.
  *
- * The assembly entry stubs construct ORIGIN_EXCEPTION_FRAME and pass
- * its address according to the x86-64 calling convention.
+ * Receives the register frame constructed by the assembly exception
+ * entry stubs through the x86-64 calling convention.
  *
- * This dispatcher does not return: it reports the exception and
- * leaves the processor halted for debugging.
+ * Reports essential diagnostic information and halts execution.
  */
 void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
 {
@@ -55,19 +59,23 @@ void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
     char rip_text[19];
 
     /*
-     * A null frame indicates a broken exception-entry path.
-     * Avoid dereferencing it; halt without attempting further output.
+     * A null frame indicates an invalid exception-entry state.
+     * Avoid dereferencing it and halt without further diagnostics.
      */
     if (frame == NULL)
     {
         for (;;)
+        {
             __asm__ volatile ("cli; hlt");
+        }
     }
 
+    /* Convert the exception fields into fixed-width hexadecimal strings. */
     format_hex64(vector_text, frame->vector);
     format_hex64(error_text, frame->error_code);
     format_hex64(rip_text, frame->rip);
 
+    /* Report the exception and its associated processor state. */
     printk("ORIGIN OS: FATAL EXCEPTION\n");
     printk("Vector: ");
     printk(vector_text);
@@ -77,7 +85,9 @@ void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
     printk(rip_text);
     printk("\n");
 
-    /* Fatal exceptions stop normal kernel execution. */
+    /* Fatal exceptions terminate normal kernel execution. */
     for (;;)
+    {
         __asm__ volatile ("cli; hlt");
+    }
 }

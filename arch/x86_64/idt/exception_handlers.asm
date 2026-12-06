@@ -1,5 +1,20 @@
+;
+; ORIGIN OS
+; x86-64 Operating System
+;
+; Copyright (c) 2026 ORIGIN OS Contributors
+;
+; Author:     Parav Sharma (PSOrigins)
+; Contact:    psorigins10@gmail.com
+;
+; Licensed under the Apache License, Version 2.0.
+; See the LICENSE file in the project root for details.
+;
+; SPDX-License-Identifier: Apache-2.0
+;
 
 bits 64
+
 section .text
 
 global divide_error_handler
@@ -9,23 +24,38 @@ global page_fault_handler
 
 extern exception_dispatcher
 
-; #DE: CPU does not push an error code.
+;
+; #DE — Divide Error (Vector 0).
+;
+; The processor does not push an error code for this exception.
+; Push a synthetic error code to normalize the exception frame.
+;
 divide_error_handler:
-    push 0                  ; Synthetic error code
-    push 0                  ; Vector 0
+    push 0
+    push 0
     jmp exception_common
 
-; #DF: CPU already pushed its error code.
-; Keep this path isolated for now.
+;
+; #DF — Double Fault (Vector 8).
+;
+; The processor pushes an error code for this exception.
+; This handler currently uses an isolated halt path.
+;
 double_fault_handler:
-    push 8                  ; Vector 8
+    push 8
     cli
+
 .df_halt:
     hlt
     jmp .df_halt
 
-; Shared entry path for exceptions that use the
-; normalized frame and the C dispatcher.
+;
+; Common exception entry path.
+;
+; Saves the general-purpose registers, constructs the frame
+; expected by the C dispatcher, and restores the interrupted
+; execution context if the dispatcher returns.
+;
 exception_common:
     push rax
     push rbx
@@ -43,21 +73,21 @@ exception_common:
     push r14
     push r15
 
-    ; RSP now points to the ORIGIN_EXCEPTION_FRAME.
-    ; R12 is saved in the frame, and the C ABI preserves it.
+    ; Preserve the exception-frame address across the C call.
     mov r12, rsp
     mov rdi, r12
 
-    ; Clear direction flag before entering C.
+    ; Clear the direction flag before entering C code.
     cld
 
-    ; Align stack for the x86-64 SysV calling convention.
+    ; Align the stack for the System V AMD64 calling convention.
     and rsp, -16
     call exception_dispatcher
 
-    ; If the dispatcher returns, restore the original frame.
+    ; Restore the original exception-frame stack position.
     mov rsp, r12
 
+    ; Restore the saved general-purpose registers.
     pop r15
     pop r14
     pop r13
@@ -74,15 +104,26 @@ exception_common:
     pop rbx
     pop rax
 
-    add rsp, 16              ; Remove vector and error code
+    ; Discard the normalized vector and error-code fields.
+    add rsp, 16
+
+    ; Restore the interrupted processor state.
     iretq
 
-; #GP: CPU already pushed error code
+;
+; #GP — General Protection Fault (Vector 13).
+;
+; The processor pushes an error code for this exception.
+;
 general_protection_handler:
     push 13
     jmp exception_common
 
-
+;
+; #PF — Page Fault (Vector 14).
+;
+; The processor pushes an error code for this exception.
+;
 page_fault_handler:
     push 14
     jmp exception_common
