@@ -40,6 +40,9 @@ The bootloader receives:
 The System Table provides access to the UEFI interfaces required during the
 boot phase.
 
+## ORIGIN BOOT ARCHITECTURE
+![ORIGIN Boot](ORIGIN-Boot-Arch.png)
+
 ## Current Boot Flow
 
 The current boot sequence is:
