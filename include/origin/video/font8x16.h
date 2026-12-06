@@ -1,9 +1,31 @@
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #ifndef ORIGIN_FONT8X16_H
 #define ORIGIN_FONT8X16_H
 
 #include <stdint.h>
 
-/* ORIGIN OS bold 8x16 terminal-style monochrome font. */
+/*
+ * ORIGIN OS bold 8x16 terminal-style monochrome font.
+ *
+ * Each glyph contains 16 bytes, with one byte per horizontal row.
+ * Each bit represents one pixel; the renderer determines bit order.
+ * The table is indexed by 7-bit ASCII character values.
+ * Unspecified entries are zero-initialized and render as blank glyphs.
+ */
 static const uint8_t font8x16[128][16] = {
     [0x00] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
     [0x01] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },

@@ -1,8 +1,26 @@
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #ifndef ORIGIN_FRAMEBUFFER_COLOR_H
 #define ORIGIN_FRAMEBUFFER_COLOR_H
 
 #include <stdint.h>
 
+/*
+ * Supported framebuffer foreground colors.
+ */
 typedef enum
 {
     ORIGIN_COLOR_WHITE,
@@ -13,6 +31,15 @@ typedef enum
     ORIGIN_COLOR_BLACK
 } origin_color_t;
 
+/*
+ * Converts a logical console color into its 32-bit RGB value.
+ *
+ * The returned value uses the 0x00RRGGBB representation.
+ * Unsupported values default to white.
+ *
+ * @param color Logical color to convert.
+ * @return      Corresponding 32-bit RGB color value.
+ */
 static inline uint32_t framebuffer_color_value(origin_color_t color)
 {
     switch (color)

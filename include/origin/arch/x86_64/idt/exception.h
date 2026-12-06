@@ -1,17 +1,43 @@
+ /*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #ifndef ORIGIN_ARCH_X86_64_IDT_EXCEPTION_H
 #define ORIGIN_ARCH_X86_64_IDT_EXCEPTION_H
 
 #include <stddef.h>
 #include <stdint.h>
 
+/* Define a compile-time assertion for C and C++. */
 #ifdef __cplusplus
 #define ORIGIN_STATIC_ASSERT(cond, msg) static_assert((cond), msg)
 #else
 #define ORIGIN_STATIC_ASSERT(cond, msg) _Static_assert((cond), msg)
 #endif
 
+/*
+ * x86-64 exception stack frame.
+ *
+ * The general-purpose registers are stored in the reverse order
+ * of the assembly stub's push sequence.
+ *
+ * The vector and error code are normalized by the assembly stub.
+ * RIP, CS, and RFLAGS are saved by the processor during exception
+ * delivery. CR2 is captured separately for page-fault diagnostics.
+ */
 typedef struct {
-    /* General-purpose registers: reverse push order */
+    /* General-purpose registers. */
     uint64_t r15;
     uint64_t r14;
     uint64_t r13;
@@ -28,42 +54,49 @@ typedef struct {
     uint64_t rbx;
     uint64_t rax;
 
-    /* Added by the assembly stub */
+    /* Exception metadata supplied by the assembly stub. */
     uint64_t vector;
     uint64_t error_code;
 
-    /* Saved by the CPU */
+    /* Processor-saved exception state. */
     uint64_t rip;
     uint64_t cs;
     uint64_t rflags;
 
+    /* Faulting linear address, captured from CR2. */
     uint64_t cr2;
 } ORIGIN_EXCEPTION_FRAME;
 
+/* Verify the general-purpose register offsets. */
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, r15) == 0,
-                    "r15 offset incorrect");
+    "r15 offset incorrect");
 
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, rax) == 14 * 8,
-                    "rax offset incorrect");
+    "rax offset incorrect");
 
+/* Verify the exception metadata offsets. */
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, vector) == 15 * 8,
-                    "vector offset incorrect");
+    "vector offset incorrect");
 
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, error_code) == 16 * 8,
-                    "error_code offset incorrect");
+    "error_code offset incorrect");
 
+/* Verify the processor-saved state offsets. */
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, rip) == 17 * 8,
-                    "rip offset incorrect");
-                
+    "rip offset incorrect");
+
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, cs) == 18 * 8,
-                    "cs offset incorrect");
+    "cs offset incorrect");
 
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, rflags) == 19 * 8,
-                    "rflags offset incorrect");
+    "rflags offset incorrect");
 
+/* Verify the page-fault address offset. */
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, cr2) == 20 * 8,
-                    "cr2 offset incorrect");
+    "cr2 offset incorrect");
 
+/* Verify the complete exception frame size. */
 ORIGIN_STATIC_ASSERT(sizeof(ORIGIN_EXCEPTION_FRAME) == 21 * 8,
-                    "exception frame size incorrect");
+    "exception frame size incorrect");
+
 #endif

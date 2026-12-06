@@ -1,76 +1,84 @@
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #ifndef REGISTER_CONTEXT_H
 #define REGISTER_CONTEXT_H
 
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /*
- * ORIGIN OS — CPU Register Context
+ * CPU register context definitions.
  *
- * Defines the data structure used to represent a snapshot of CPU state.
- * Assembly code will eventually populate this structure, and the C panic
- * reporter will use it to display diagnostic information.
+ * These structures describe a register snapshot populated by assembly
+ * code and consumed by the kernel's panic-reporting subsystem.
  *
- * IMPORTANT:
- * A software panic snapshot is not necessarily the same as the CPU state
- * at the original fault. CPU exception handlers must save the interrupted
- * state at exception entry.
+ * A software-generated snapshot does not necessarily represent the CPU
+ * state at the original fault. Exception entry handlers must preserve
+ * the interrupted state before modifying registers.
  */
 
 /*
- * General-purpose registers.
+ * General-purpose register state.
  *
- * Each field represents a 64-bit x86-64 general-purpose register.
- * The field order is intentional: assembly code must use matching offsets
- * when saving register values into this structure.
+ * Field ordering is part of the C/assembly interface. Assembly routines
+ * must use the corresponding offsets when storing register values.
  */
 typedef struct origin_general_purpose_registers {
-    uint64_t RAX;   /* Accumulator; commonly used for results and arguments. */
-    uint64_t RBX;   /* General-purpose register; callee-saved in the System V ABI. */
-    uint64_t RCX;   /* General-purpose register; also used by some instructions. */
-    uint64_t RDX;   /* General-purpose register; also used for data and results. */
-    uint64_t RSI;   /* Source index; also used for function arguments. */
-    uint64_t RDI;   /* Destination index; also used for function arguments. */
+    uint64_t RAX;   /* Accumulator register. */
+    uint64_t RBX;   /* General-purpose register; callee-saved in SysV ABI. */
+    uint64_t RCX;   /* General-purpose register; used by selected instructions. */
+    uint64_t RDX;   /* Data register; also used by selected instructions. */
+    uint64_t RSI;   /* Source index and function argument register. */
+    uint64_t RDI;   /* Destination index and function argument register. */
     uint64_t RBP;   /* Commonly used as a stack-frame base pointer. */
     uint64_t R8;    /* Additional x86-64 general-purpose register. */
     uint64_t R9;    /* Additional x86-64 general-purpose register. */
     uint64_t R10;   /* Additional x86-64 general-purpose register. */
     uint64_t R11;   /* Additional x86-64 general-purpose register. */
-    uint64_t R12;   /* Additional x86-64 general-purpose register. */
-    uint64_t R13;   /* Additional x86-64 general-purpose register. */
-    uint64_t R14;   /* Additional x86-64 general-purpose register. */
-    uint64_t R15;   /* Additional x86-64 general-purpose register. */
+    uint64_t R12;   /* Callee-saved general-purpose register. */
+    uint64_t R13;   /* Callee-saved general-purpose register. */
+    uint64_t R14;   /* Callee-saved general-purpose register. */
+    uint64_t R15;   /* Callee-saved general-purpose register. */
 } ORIGIN_GENERAL_PURPOSE_REGISTERS;
 
 /*
  * Stack and execution state.
  *
- * RSP    — stack pointer value being reported.
- * RIP    — instruction pointer value being reported.
- * RFLAGS — CPU flags register value being reported.
- *
- * The capture mechanism must define exactly which moment each value
- * represents. Reading these values inside ordinary C code may be too late
- * to recover the state from before a fault.
+ * The capture implementation must define the precise point at which
+ * each value is sampled. Ordinary C execution may no longer have access
+ * to the original pre-fault register state.
  */
 typedef struct origin_stack_and_execution {
-    uint64_t RSP;
-    uint64_t RIP;
-    uint64_t RFLAGS;
+    uint64_t RSP;       /* Stack pointer value being reported. */
+    uint64_t RIP;       /* Instruction pointer value being reported. */
+    uint64_t RFLAGS;    /* Processor flags value being reported. */
 } ORIGIN_STACK_AND_EXECUTION;
 
 /*
- * Complete register context passed to the panic-reporting code.
+ * Complete register context passed to the panic-reporting subsystem.
  *
- * exception_vector identifies the CPU exception when this context came
- * from an exception handler.
+ * exception_vector identifies the exception when the context originates
+ * from a CPU exception handler.
  *
- * error_code stores the exception error code when applicable. Not every
- * CPU exception supplies one, so the assembly entry path must define a
- * consistent representation for exceptions without an error code.
+ * error_code contains the exception error code when applicable. The
+ * assembly entry path must define a consistent representation for
+ * exceptions that do not provide an error code.
  *
- * For a software-triggered panic, exception metadata must not be presented
- * as valid exception information unless it was explicitly populated.
+ * Software-triggered panic snapshots must not be interpreted as valid
+ * exception metadata unless those fields were explicitly populated.
  */
 typedef struct {
     ORIGIN_GENERAL_PURPOSE_REGISTERS general_purpose_registers;
@@ -83,12 +91,8 @@ typedef struct {
 /*
  * Compile-time layout verification.
  *
- * These checks protect the interface between C and assembly. If a field
- * moves or the structure size changes, the compiler reports an error
- * instead of allowing assembly to silently write to incorrect offsets.
- *
- * The expected layout assumes the x86-64 target and the field definitions
- * above. Keep these checks synchronized with any future structure changes.
+ * These assertions protect the interface between C structures and
+ * assembly routines by detecting unexpected layout changes.
  */
 #if defined(__cplusplus)
 
@@ -146,6 +150,11 @@ _Static_assert(
 
 #endif
 
+/*
+ * Captures the current CPU register state into the supplied context.
+ *
+ * @param context Destination structure for the register snapshot.
+ */
 void register_capture(ORIGIN_REGISTER_CONTEXT *context);
 
 #endif
