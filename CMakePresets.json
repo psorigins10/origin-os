@@ -25,12 +25,16 @@
     {
       "name": "run",
       "configurePreset": "default",
-      "targets": ["run"]
+      "targets": [
+        "run"
+      ]
     },
     {
       "name": "debug",
       "configurePreset": "default",
-      "targets": ["debug"]
+      "targets": [
+        "debug"
+      ]
     }
   ]
 }

@@ -1,3 +1,19 @@
+# ORIGIN OS
+# x86-64 Operating System
+#
+# Copyright (c) 2026 ORIGIN OS Contributors
+#
+# Author:     Parav Sharma (PSOrigins)
+# Contact:    psorigins10@gmail.com
+#
+# Licensed under the Apache License, Version 2.0.
+# See the LICENSE file in the project root for details.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Root CMake configuration for the ORIGIN OS UEFI bootloader,
+# freestanding x86-64 kernel, diagnostic applications, and host tools.
+
 cmake_minimum_required(VERSION 3.24)
 
 # On native Windows, use Clang/LLD for the freestanding ELF kernel. The UEFI
