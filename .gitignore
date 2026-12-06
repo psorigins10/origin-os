@@ -72,3 +72,6 @@ Testing/
 
 # Build artifacts
 *.elf
+
+# Bootable artifacts
+*.iso
