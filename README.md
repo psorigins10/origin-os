@@ -8,17 +8,6 @@ focuses on establishing a small, understandable kernel foundation.
 > may change. Documentation distinguishes implemented behavior from research
 > and planned work; do not interpret a design document as a shipped feature.
 
-## Project at a glance
-
-| Area | Current scope |
-| --- | --- |
-| Firmware interface | UEFI bootloader |
-| Kernel architecture | x86-64 |
-| Kernel image | ELF64 |
-| Early output | Framebuffer console and COM1 serial |
-| CPU descriptors | GDT, TSS, and IDT foundations |
-| Debugging | QEMU and GDB workflows |
-
 ## Repository layout
 
 ```text
@@ -74,34 +63,6 @@ early kernel idle loop
 The exact boot protocol and firmware hand-off are documented in
 [Boot architecture](docs/boot/README.md).
 
-## Build requirements
-
-The build system supports Linux, native Windows 10/11 (through the MSYS2
-UCRT64 environment), and WSL2. All three produce the same UEFI bootloader,
-ELF64 kernel, and FAT32 ESP image. Native Windows uses Clang/LLD for the ELF
-kernel and MinGW-w64 GCC for the UEFI application; Linux and WSL2 use host GCC
-for the kernel.
-
-See [Cross-platform build setup](docs/development/cross-platform-build.md)
-for installation instructions, toolchain configuration, QEMU/OVMF setup, and
-troubleshooting.
-
-Configure and build with CMake + Ninja from the repository root:
-
-```sh
-cmake --preset default
-cmake --build --preset default
-cmake --build build --target check-c
-cmake --build build --target esp
-cmake --build build --target run
-cmake --build build --target debug
-cmake --build build --target clean
-```
-
-ESP creation uses `mtools`; it does not mount a loop device and does not require
-administrator privileges. QEMU and OVMF are needed only for emulator targets.
-Build outputs are written beneath `build/` and should not be committed.
-
 ## Documentation
 
 Start with the [documentation index](docs/README.md). Key references:
@@ -112,6 +73,8 @@ Start with the [documentation index](docs/README.md). Key references:
 - [Bare-metal boot guide](docs/boot/BARE_METAL.md)
 - [Serial driver documentation](docs/architecture/drivers/serial/README.md)
 - [Contribution guide](CONTRIBUTING.md)
+
+### Want to build yourself?? [Read How to build?](docs/boot/HowToBuild.md)
 
 ## Contributing
 
@@ -132,6 +95,10 @@ tested with the available toolchain.
 
 ### Physical-machine boot demonstration
 
+> **Note:** This is not the latest boot demonstration.
+> To see the latest boot flow we recommend you to build the project yourself
+> ***OR*** wait for the documentation updates.
+
 ![ORIGIN OS physical-machine boot demonstration](docs/screenshots/clips/ORIGIN-OS_PM_Boot_1_.webp)
 
 ## Development achievements
@@ -145,6 +112,8 @@ The project has successfully booted on two reported physical systems:
 
 These are project-reported test results, not a guarantee of compatibility with
 all systems or firmware configurations.
+
+### Want to run nativey? See [How to run natively?](docs/boot/BARE_METAL.md)
 
 ## License
 
