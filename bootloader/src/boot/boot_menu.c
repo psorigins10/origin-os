@@ -1,16 +1,23 @@
-/* =========================================================
-   ORIGIN OS - modern boot menu 
-   ========================================================= */
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
 #include <boot/boot_menu.h>
 #include <boot/boot_action.h>
 #include <boot/boot_discovery.h>
 #include <input/keyboard.h>
 #include "graphics/graphics.h"
-
-/* =========================================================
-   TUNABLES
-   ========================================================= */
 
 #define UI_FRAME_US        16667   /* frame period (60 FPS)             */
 #define UI_INTRO_FRAMES    0      /* fade-in length, 0 = no intro      */
@@ -35,10 +42,6 @@
 #define UI_SCAN_PGUP       0x09
 #define UI_SCAN_PGDN       0x0A
 
-/* =========================================================
-   PLATFORM HOOKS
-   ========================================================= */
-
 static EFI_STATUS UiPollKey(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_INPUT_KEY *Key
@@ -58,8 +61,6 @@ static void UiSleep(
 {
     SystemTable->BootServices->Stall(Microseconds);
 }
-
-/* ---- frame pacing: periodic timer event ---- */
 
 static EFI_EVENT UiTickEvent = NULL;
 static UINT32 gUiFrames = 0;   /* frames since last debug refresh   */
@@ -128,10 +129,6 @@ static void UiWaitFrame(EFI_SYSTEM_TABLE *SystemTable)
     }
 }
 
-/* =========================================================
-   COLORS  (0x00RRGGBB)
-   ========================================================= */
-
 #define COL_BG_TOP         0x000B1020
 #define COL_BG_BOTTOM      0x00040710
 
@@ -160,10 +157,6 @@ static void UiWaitFrame(EFI_SYSTEM_TABLE *SystemTable)
 #define COL_WARN           0x00FBBF24
 #define COL_ERR            0x00F87171
 #define COL_INFO           0x006C8CFF
-
-/* =========================================================
-   TEXT HELPERS
-   ========================================================= */
 
 static UINTN GetStringLength(const CHAR16 *Text)
 {
@@ -246,10 +239,6 @@ static EFI_STATUS DrawTextClipped(
     );
 }
 
-/* =========================================================
-   MENU ENTRY HELPER
-   ========================================================= */
-
 static void AddMenuEntry(
     BOOT_MENU *Menu,
     const CHAR16 *Name,
@@ -279,10 +268,6 @@ static void AddMenuEntry(
 
     Menu->Count++;
 }
-
-/* =========================================================
-   INTEGER MATH  (no floating point, no 64-bit division)
-   ========================================================= */
 
 static UINT32 UiISqrt(UINT32 N)
 {
@@ -361,10 +346,6 @@ static UINT32 UiPalette(UINT32 Phase)
     return UiBlend(Stops[Seg], Stops[(Seg + 1) % 5], Frac);
 }
 
-/* =========================================================
-   UI STATE AND LAYOUT
-   ========================================================= */
-
 typedef struct {
     UINT32 Scale;
     UINT32 ScreenW;
@@ -436,12 +417,6 @@ typedef struct {
     UINT32 MessageColor;
     UINT32 MessageTimer;
 } UI_STATE;
-
-/* =========================================================
-   BACK BUFFER
-   A minimal in-memory GOP so that the existing
-   GraphicsFillRect / GraphicsDrawString can render into RAM.
-   ========================================================= */
 
 static UINT32 *gShBuf = NULL;
 static UINTN gShW = 0;
@@ -630,8 +605,6 @@ static void UiShadowInit(UI_STATE *U)
 #endif
 }
 
-/* ---- dirty rectangles ---- */
-
 static void UiMark(UI_STATE *U, UINT32 X, UINT32 Y, UINT32 W, UINT32 H)
 {
     if (!U->Shadow || W == 0 || H == 0) {
@@ -787,10 +760,6 @@ static void UiFlush(UI_STATE *U)
 
     U->DirtyCount = 0;
 }
-
-/* =========================================================
-   LAYOUT
-   ========================================================= */
 
 static const CHAR16 UiTagline[] = L"A NEW BEGINNING";
 
@@ -968,11 +937,6 @@ static INT32 UiPillTarget(UI_STATE *U, BOOT_MENU *Menu)
 
     return (INT32)(U->L.ListTop + Index * U->L.Pitch);
 }
-
-/* =========================================================
-   DRAWING PRIMITIVES
-   Every colour goes through the global fade.
-   ========================================================= */
 
 static UINT32 UiColor(UI_STATE *U, UINT32 Color)
 {
@@ -1173,10 +1137,6 @@ static UINTN UiUtoa(CHAR16 *Buffer, UINT32 Value)
     return Out;
 }
 
-/* =========================================================
-   ENTRY TYPE HELPERS
-   ========================================================= */
-
 static UINT32 UiTypeColor(BOOT_ENTRY_TYPE Type)
 {
     switch (Type) {
@@ -1224,10 +1184,6 @@ static const CHAR16 *UiTypeSource(BOOT_ENTRY_TYPE Type)
         default:                         return L"BUILT-IN ACTION";
     }
 }
-
-/* =========================================================
-   STATIC SCENE
-   ========================================================= */
 
 static void UiDrawBackground(UI_STATE *U)
 {
@@ -1432,10 +1388,6 @@ static void UiDrawStageStatic(UI_STATE *U)
         COL_STAGE_BORDER
     );
 }
-
-/* =========================================================
-   LIST  (rows, selection pill, scrollbar)
-   ========================================================= */
 
 static void UiDrawPill(UI_STATE *U)
 {
@@ -1694,10 +1646,6 @@ static BOOLEAN UiStepPill(UI_STATE *U, BOOT_MENU *Menu)
     return TRUE;
 }
 
-/* =========================================================
-   ANIMATED ACCENTS
-   ========================================================= */
-
 /* Thin line under the header with a light sweeping across it */
 
 static void UiDrawShine(UI_STATE *U)
@@ -1857,10 +1805,6 @@ static void UiDrawSphere(UI_STATE *U)
 
     UiMark(U, (UINT32)BoxL, Top, L->SphereBoxW, N * Step);
 }
-
-/* =========================================================
-   DETAILS PANEL + TOAST
-   ========================================================= */
 
 static void UiDetailText(
     UI_STATE *U,
@@ -2033,10 +1977,6 @@ static void UiSetToast(
     }
 }
 
-/* =========================================================
-   FULL REDRAW + FADES
-   ========================================================= */
-
 static void UiDrawAll(UI_STATE *U, BOOT_MENU *Menu)
 {
     UiDrawBackground(U);
@@ -2135,11 +2075,6 @@ static void UiRecover(
     UiDrawAll(U, Menu);
     UiFlush(U);
 }
-
-/* =========================================================
-   ACTIVATE SELECTED ENTRY
-   Returns TRUE when the menu should exit (ORIGIN chosen).
-   ========================================================= */
 
 static BOOLEAN UiActivate(
     EFI_HANDLE ImageHandle,
@@ -2274,10 +2209,6 @@ static void UiDrawDebug(UI_STATE *U)
 }
 #endif
 
-/* =========================================================
-   BOOT MENU
-   ========================================================= */
-
 EFI_STATUS BootMenuRun(
     EFI_HANDLE ImageHandle,
     EFI_SYSTEM_TABLE *SystemTable,
@@ -2386,13 +2317,6 @@ EFI_STATUS BootMenuRun(
         UiFlush(&Ui);
     }
 
-    /* =====================================================
-       MAIN LOOP  (non-blocking input + animation frames)
-
-       Per frame:  input -> state -> draw into back buffer
-                   -> ONE flush to the screen -> wait for tick
-       ===================================================== */
-
     while (1) {
 
         UINTN SelBefore = Menu.Selected;
@@ -2402,8 +2326,6 @@ EFI_STATUS BootMenuRun(
         UINT32 Polled = 0;
 
         EFI_INPUT_KEY Key;
-
-        /* ---------- input ---------- */
 
         while (
             Polled < 8 &&
@@ -2455,8 +2377,6 @@ EFI_STATUS BootMenuRun(
             }
         }
 
-        /* ---------- selection changed ---------- */
-
         BOOLEAN SelChanged = (Menu.Selected != SelBefore);
         BOOLEAN Scrolled = FALSE;
         BOOLEAN PillMoved = FALSE;
@@ -2491,8 +2411,6 @@ EFI_STATUS BootMenuRun(
             PillMoved = UiStepPill(&Ui, &Menu);
         }
 
-        /* ---------- enter pressed ---------- */
-
         if (Activate) {
 
             UiFlush(&Ui);
@@ -2506,8 +2424,6 @@ EFI_STATUS BootMenuRun(
                 return EFI_SUCCESS;
             }
         }
-
-        /* ---------- animations ---------- */
 
         Ui.Frame++;
 
@@ -2561,8 +2477,6 @@ EFI_STATUS BootMenuRun(
                 UiDrawToast(&Ui);
             }
         }
-
-        /* ---------- present + pace ---------- */
 
         UiFlush(&Ui);
         UiWaitFrame(SystemTable);

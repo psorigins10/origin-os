@@ -1,3 +1,18 @@
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #ifndef EFI_FILE_H
 #define EFI_FILE_H
 
@@ -6,8 +21,17 @@
 /*
  * Information structure describing a file or directory.
  *
- * FileName is variable-length. The FileName[1] member is the beginning
- * of the filename buffer; additional characters follow it in memory.
+ * FileName is a variable-length UTF-16 filename.
+ * FileName[1] marks the beginning of the filename buffer;
+ * additional characters follow it in memory.
+ *
+ * Size specifies the total size of the information structure.
+ * FileSize specifies the logical file size in bytes.
+ * PhysicalSize specifies the allocated file size in bytes.
+ * CreateTime records the file creation timestamp.
+ * LastAccessTime records the most recent access timestamp.
+ * ModificationTime records the last modification timestamp.
+ * Attribute contains the file attribute flags.
  */
 typedef struct {
     UINT64 Size;
@@ -22,16 +46,21 @@ typedef struct {
     CHAR16 FileName[1];
 } EFI_FILE_INFO;
 
-
-/* File access mode flags. */
+/*
+ * File access mode flags.
+ */
 #define EFI_FILE_MODE_READ       0x0000000000000001ULL
 #define EFI_FILE_MODE_WRITE      0x0000000000000002ULL
 #define EFI_FILE_MODE_CREATE     0x8000000000000000ULL
 
-/* File attribute flags. */
+/*
+ * File attribute flags.
+ */
 #define EFI_FILE_DIRECTORY       0x0000000000000010ULL
 
-/* GUID identifying EFI_FILE_INFO. */
+/*
+ * GUID identifying the EFI_FILE_INFO structure.
+ */
 #define EFI_FILE_INFO_ID \
     { 0x09576e92, 0x6d3f, 0x11d2, \
       { 0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b } }
@@ -39,21 +68,19 @@ typedef struct {
 /*
  * Forward declaration of the UEFI File Protocol structure.
  *
- * The protocol is represented as a table of function pointers. The
- * structure is defined below after all operation types have been declared.
+ * The protocol is represented by a table of function pointers.
+ * Its complete definition follows the operation declarations.
  */
 typedef struct _EFI_FILE_PROTOCOL EFI_FILE_PROTOCOL;
 
-
 /*
- * Opens a file or directory relative to the current file handle.
+ * Open a file or directory relative to the current file handle.
  *
- * Parameters:
- *   This       - File protocol instance used to perform the operation.
- *   NewHandle  - Receives the handle of the opened file or directory.
- *   FileName   - Null-terminated UTF-16 path of the target.
- *   OpenMode   - Requested access mode.
- *   Attributes - File attributes when creating a new file.
+ * This identifies the protocol instance performing the operation.
+ * NewHandle receives the opened file or directory handle.
+ * FileName specifies the null-terminated UTF-16 path.
+ * OpenMode specifies the requested access mode.
+ * Attributes specifies attributes applied when creating a file.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_OPEN)(
     EFI_FILE_PROTOCOL *This,
@@ -63,29 +90,26 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_OPEN)(
     UINT64 Attributes
 );
 
-
 /*
- * Closes the current file or directory handle.
+ * Close the file or directory represented by the current handle.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_CLOSE)(
     EFI_FILE_PROTOCOL *This
 );
 
-
 /*
- * Deletes the file or directory represented by the current handle.
+ * Delete the file or directory represented by the current handle.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_DELETE)(
     EFI_FILE_PROTOCOL *This
 );
 
-
 /*
- * Reads data from the current file position.
+ * Read data from the current file position.
  *
- * BufferSize is both an input and output parameter:
- *   - On input, it specifies the size of the destination buffer.
- *   - On output, it contains the number of bytes actually read.
+ * BufferSize specifies the destination buffer capacity on input
+ * and receives the number of bytes actually read on output.
+ * Buffer points to the destination memory.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_READ)(
     EFI_FILE_PROTOCOL *This,
@@ -93,12 +117,12 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_READ)(
     VOID *Buffer
 );
 
-
 /*
- * Writes data to the current file position.
+ * Write data to the current file position.
  *
- * BufferSize specifies the number of bytes to write and may be updated
- * by the implementation to report the number of bytes actually written.
+ * BufferSize specifies the requested write size and receives
+ * the number of bytes actually written.
+ * Buffer points to the source memory.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_WRITE)(
     EFI_FILE_PROTOCOL *This,
@@ -106,29 +130,33 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_WRITE)(
     VOID *Buffer
 );
 
-
 /*
- * Retrieves the current byte position within the file.
+ * Retrieve the current byte position within the file.
+ *
+ * Position receives the current file position.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_GET_POSITION)(
     EFI_FILE_PROTOCOL *This,
     UINT64 *Position
 );
 
-
 /*
- * Sets the current byte position within the file.
+ * Set the current byte position within the file.
+ *
+ * Position specifies the requested file position.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_SET_POSITION)(
     EFI_FILE_PROTOCOL *This,
     UINT64 Position
 );
 
-
 /*
- * Retrieves information about the file or directory.
+ * Retrieve information about a file or directory.
  *
  * InformationType identifies the requested information structure.
+ * BufferSize specifies the buffer capacity and receives the
+ * required or returned size.
+ * Buffer receives the requested information.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_GET_INFO)(
     EFI_FILE_PROTOCOL *This,
@@ -137,9 +165,12 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_GET_INFO)(
     VOID *Buffer
 );
 
-
 /*
- * Updates information associated with the file or directory.
+ * Update information associated with a file or directory.
+ *
+ * InformationType identifies the information structure.
+ * BufferSize specifies the size of the supplied information.
+ * Buffer points to the information being written.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_SET_INFO)(
     EFI_FILE_PROTOCOL *This,
@@ -148,19 +179,17 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_SET_INFO)(
     VOID *Buffer
 );
 
-
 /*
- * Flushes pending file data and metadata associated with the handle.
+ * Flush pending file data and metadata associated with the handle.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_FLUSH)(
     EFI_FILE_PROTOCOL *This
 );
 
-
 /*
- * Asynchronous version of the Open operation.
+ * Extended version of the file-open operation.
  *
- * Token provides the completion context for the asynchronous request.
+ * Token provides the asynchronous operation context.
  */
 typedef EFI_STATUS (EFIAPI *EFI_FILE_OPEN_EX)(
     EFI_FILE_PROTOCOL *This,
@@ -171,9 +200,8 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_OPEN_EX)(
     VOID *Token
 );
 
-
 /*
- * Asynchronous version of the Read operation.
+ * Extended version of the file-read operation.
  *
  * Token describes the asynchronous request and its completion state.
  */
@@ -182,9 +210,8 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_READ_EX)(
     VOID *Token
 );
 
-
 /*
- * Asynchronous version of the Write operation.
+ * Extended version of the file-write operation.
  *
  * Token describes the asynchronous request and its completion state.
  */
@@ -193,9 +220,8 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_WRITE_EX)(
     VOID *Token
 );
 
-
 /*
- * Asynchronous version of the Flush operation.
+ * Extended version of the file-flush operation.
  *
  * Token describes the asynchronous request and its completion state.
  */
@@ -204,19 +230,18 @@ typedef EFI_STATUS (EFIAPI *EFI_FILE_FLUSH_EX)(
     VOID *Token
 );
 
-
 /*
  * UEFI File Protocol.
  *
- * This structure represents a file or directory handle and exposes
- * operations through a table of function pointers.
+ * Represents a file or directory handle and exposes file operations
+ * through a table of function pointers.
  *
- * The member order is part of the UEFI protocol ABI and must not be
- * changed when reconstructing the protocol definition.
+ * The member order is part of the UEFI protocol ABI and must remain
+ * compatible with the firmware-defined structure layout.
  */
 struct _EFI_FILE_PROTOCOL {
 
-    /* Revision of the File Protocol interface. */
+    /* File Protocol revision. */
     UINT64 Revision;
 
     /* Synchronous file and directory operations. */
@@ -231,7 +256,7 @@ struct _EFI_FILE_PROTOCOL {
     EFI_FILE_SET_INFO SetInfo;
     EFI_FILE_FLUSH Flush;
 
-    /* Extended/asynchronous file operations. */
+    /* Extended file operations. */
     EFI_FILE_OPEN_EX OpenEx;
     EFI_FILE_READ_EX ReadEx;
     EFI_FILE_WRITE_EX WriteEx;

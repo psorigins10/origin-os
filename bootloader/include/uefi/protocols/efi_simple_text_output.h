@@ -1,3 +1,18 @@
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #ifndef SIMPLE_TEXT_OUTPUT_PROTOCOL_H
 #define SIMPLE_TEXT_OUTPUT_PROTOCOL_H
 
@@ -7,15 +22,21 @@
 #define EFIAPI
 #endif
 
+/*
+ * Forward declarations of the Simple Text Output Protocol
+ * and its mode information structure.
+ */
 typedef struct _EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL;
 
 typedef struct _EFI_SIMPLE_TEXT_OUTPUT_MODE
     EFI_SIMPLE_TEXT_OUTPUT_MODE;
 
-
-// UEFI text output mode information.
-struct _EFI_SIMPLE_TEXT_OUTPUT_MODE {
+/*
+ * Describes the current text output mode and cursor state.
+ */
+struct _EFI_SIMPLE_TEXT_OUTPUT_MODE
+{
     INT32 MaxMode;
     INT32 Mode;
     INT32 Attribute;
@@ -24,29 +45,33 @@ struct _EFI_SIMPLE_TEXT_OUTPUT_MODE {
     BOOLEAN CursorVisible;
 };
 
-
-// Reset the text output device.
+/*
+ * Resets the text output device.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_RESET)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     BOOLEAN ExtendedVerification
 );
 
-
-// Print a CHAR16 string.
+/*
+ * Outputs a null-terminated CHAR16 string.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_STRING)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     CHAR16 *String
 );
 
-
-// Check whether a string can be displayed.
+/*
+ * Checks whether a string can be displayed by the output device.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_TEST_STRING)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     CHAR16 *String
 );
 
-
-// Get information about a text mode.
+/*
+ * Retrieves the dimensions of a specified text mode.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_QUERY_MODE)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     UINTN ModeNumber,
@@ -54,45 +79,57 @@ typedef EFI_STATUS (EFIAPI *EFI_TEXT_QUERY_MODE)(
     UINTN *Rows
 );
 
-
-// Set the text mode.
+/*
+ * Selects the active text output mode.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_SET_MODE)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     UINTN ModeNumber
 );
 
-
-// Set the text attribute (foreground/background).
+/*
+ * Sets the foreground and background text attributes.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_SET_ATTRIBUTE)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     UINTN Attribute
 );
 
-
-// Clear the screen.
+/*
+ * Clears the text output screen.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_CLEAR_SCREEN)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This
 );
 
-
-// Set the cursor position.
+/*
+ * Sets the cursor position within the active text mode.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_SET_CURSOR_POSITION)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     UINTN Column,
     UINTN Row
 );
 
-
-// Show or hide the cursor.
+/*
+ * Controls the visibility of the text cursor.
+ */
 typedef EFI_STATUS (EFIAPI *EFI_TEXT_ENABLE_CURSOR)(
     EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *This,
     BOOLEAN Visible
 );
 
-
-// UEFI Simple Text Output Protocol.
-struct _EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
-
+/*
+ * UEFI Simple Text Output Protocol.
+ *
+ * Provides text output, mode management, screen clearing,
+ * attribute control, and cursor positioning.
+ *
+ * The member order is part of the UEFI protocol ABI and
+ * must not be changed.
+ */
+struct _EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL
+{
     EFI_TEXT_RESET Reset;
     EFI_TEXT_STRING OutputString;
     EFI_TEXT_TEST_STRING TestString;
