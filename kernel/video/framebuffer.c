@@ -1,18 +1,38 @@
+/*
+ * ORIGIN OS
+ * x86-64 Operating System
+ *
+ * Copyright (c) 2026 ORIGIN OS Contributors
+ *
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #include "origin/video/framebuffer.h"
 #include "origin/video/font8x16.h"
 #include "origin/video/font8x8.h"
 
+/* Bootloader-provided framebuffer descriptor retained for drawing. */
 static ORIGIN_BOOT_INFO *g_fb;
 
-/*
- * Store the bootloader-provided framebuffer information for later drawing.
+/**
+ * Initialize the framebuffer using the bootloader-provided descriptor.
+ *
+ * Incomplete descriptors are rejected before the pointer is retained.
+ * The scanline pitch must accommodate the visible framebuffer width.
+ *
+ * The bootloader must keep the framebuffer mapped and accessible for
+ * the lifetime of this interface.
+ *
+ * @param boot_info Boot information containing framebuffer metadata.
  */
 void framebuffer_init(ORIGIN_BOOT_INFO *boot_info)
 {
-    /*
-     * Reject incomplete descriptors before retaining the pointer.
-     * In particular, the pitch must cover the visible width.
-     */
     if (boot_info == 0 ||
         boot_info->fb_base == 0 ||
         boot_info->fb_width == 0 ||
@@ -27,11 +47,18 @@ void framebuffer_init(ORIGIN_BOOT_INFO *boot_info)
     g_fb = boot_info;
 }
 
-/*
+/**
  * Write a single pixel to the framebuffer.
  *
- * Coordinates outside the framebuffer are ignored to prevent
- * out-of-bounds memory access.
+ * Coordinates and the calculated framebuffer offset are validated
+ * before accessing the framebuffer memory.
+ *
+ * The pixel index accounts for the scanline pitch rather than
+ * assuming that each row contains exactly the visible width.
+ *
+ * @param x     Horizontal pixel coordinate.
+ * @param y     Vertical pixel coordinate.
+ * @param color Pixel value to write.
  */
 static void put_pixel(
     uint32_t x,
@@ -45,26 +72,37 @@ static void put_pixel(
     if (x >= g_fb->fb_width || y >= g_fb->fb_height)
         return;
 
-    /*
-     * Calculate the pitch-based offset in 64 bits.  The boot protocol
-     * stores dimensions in 32-bit fields, whose product can overflow
-     * a 32-bit intermediate on large framebuffers.
-     */
+    /* Use 64-bit arithmetic to prevent intermediate overflow. */
     const uint64_t pixel_index =
         (uint64_t)y * g_fb->fb_pixels_per_scanline + x;
-    const uint64_t pixel_count = g_fb->fb_size / sizeof(uint32_t);
+
+    const uint64_t pixel_count =
+        g_fb->fb_size / sizeof(uint32_t);
 
     if (pixel_index >= pixel_count)
         return;
 
+    /*
+     * Framebuffer memory is volatile because writes target
+     * memory-mapped display hardware.
+     */
     volatile uint32_t *fb =
         (volatile uint32_t *)(uintptr_t)g_fb->fb_base;
 
     fb[pixel_index] = color;
 }
 
-/*
- * Draw one character using the scalable 8x8 font.
+/**
+ * Draw a character using the scalable 8x8 bitmap font.
+ *
+ * Each set glyph bit is expanded into a scale-by-scale pixel block.
+ * Pixels outside the visible framebuffer are clipped.
+ *
+ * @param character Character to render.
+ * @param x         Horizontal starting coordinate.
+ * @param y         Vertical starting coordinate.
+ * @param scale     Glyph scaling factor.
+ * @param color     Pixel color.
  */
 static void draw_char(
     char character,
@@ -78,6 +116,7 @@ static void draw_char(
         scale > g_fb->fb_width || scale > g_fb->fb_height)
         return;
 
+    /* The font table contains 128 ASCII glyph entries. */
     if ((unsigned char)character >= 128)
         return;
 
@@ -95,15 +134,18 @@ static void draw_char(
                     {
                         const uint64_t pixel_x =
                             (uint64_t)x + (uint64_t)col * scale + dx;
+
                         const uint64_t pixel_y =
                             (uint64_t)y + (uint64_t)row * scale + dy;
 
                         if (pixel_x < g_fb->fb_width &&
                             pixel_y < g_fb->fb_height)
                         {
-                            put_pixel((uint32_t)pixel_x,
-                                      (uint32_t)pixel_y,
-                                      color);
+                            put_pixel(
+                                (uint32_t)pixel_x,
+                                (uint32_t)pixel_y,
+                                color
+                            );
                         }
                     }
                 }
@@ -112,8 +154,18 @@ static void draw_char(
     }
 }
 
-/*
- * Draw a string using the scalable 8x8 font.
+/**
+ * Draw a null-terminated string using the scalable 8x8 font.
+ *
+ * Characters are placed consecutively without automatic line wrapping.
+ * Rendering stops when the next character begins beyond the visible
+ * horizontal framebuffer boundary.
+ *
+ * @param string Null-terminated text.
+ * @param x      Horizontal starting coordinate.
+ * @param y      Vertical starting coordinate.
+ * @param scale  Glyph scaling factor.
+ * @param color  Text pixel color.
  */
 void framebuffer_draw_string(
     const char *string,
@@ -128,17 +180,14 @@ void framebuffer_draw_string(
 
     while (*string != '\0')
     {
-        /* Stop once the next glyph is wholly beyond the visible area. */
         if (g_fb == 0 || (uint64_t)x >= g_fb->fb_width)
             break;
 
         draw_char(*string, x, y, scale, color);
 
-        /*
-         * Advance in a wide type so a large scale cannot wrap the
-         * cursor back to the left edge and draw over earlier pixels.
-         */
+        /* Advance using a wide type to prevent cursor overflow. */
         const uint64_t next_x = (uint64_t)x + 8U * scale;
+
         if (next_x > UINT32_MAX)
             break;
 
@@ -147,8 +196,13 @@ void framebuffer_draw_string(
     }
 }
 
-/*
- * Fill the entire framebuffer with a single color.
+/**
+ * Fill the visible framebuffer area with a single color.
+ *
+ * Pixels are written individually through put_pixel(), preserving
+ * the framebuffer pitch and bounds checks.
+ *
+ * @param color Fill color.
  */
 void framebuffer_clear(uint32_t color)
 {
@@ -164,8 +218,16 @@ void framebuffer_clear(uint32_t color)
     }
 }
 
-/*
- * Draw one character using the fixed-size 8x16 terminal font.
+/**
+ * Draw a character using the fixed-size 8x16 terminal font.
+ *
+ * The glyph is indexed using its unsigned byte value. Pixels outside
+ * the visible framebuffer are ignored by put_pixel().
+ *
+ * @param character Character to render.
+ * @param pixel_x   Horizontal starting coordinate.
+ * @param pixel_y   Vertical starting coordinate.
+ * @param color     Character pixel color.
  */
 void framebuffer_draw_character(
     const char character,

@@ -1,11 +1,16 @@
 /*
- * ORIGIN OS — Kernel panic handler.
+ * ORIGIN OS
+ * x86-64 Operating System
  *
- * Reports a fatal kernel error through the serial port, captures
- * the processor's register context, and halts the system.
+ * Copyright (c) 2026 ORIGIN OS Contributors
  *
- * This path avoids relying on the graphical console because a panic
- * may occur before the console is initialized or when it is unusable.
+ * Author:     Parav Sharma (PSOrigins)
+ * Contact:    psorigins10@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * See the LICENSE file in the project root for details.
+ *
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #include <stdint.h>
@@ -15,12 +20,14 @@
 #include "origin/kernel/panic/register_context.h"
 #include "origin/drivers/serial/serial.h"
 
-/* Implemented in assembly; saves the processor context into the buffer. */
+/* Assembly routine that captures the processor's register context. */
 extern void register_capture(ORIGIN_REGISTER_CONTEXT *context);
 
-/*
- * Stop the processor permanently after reporting a fatal error.
- * Interrupts are disabled before this function is entered.
+/**
+ * Halt the processor permanently.
+ *
+ * Maskable interrupts are disabled before the processor enters
+ * the halt loop. This function never returns.
  */
 static ORIGIN_NORETURN void panic_halt(void)
 {
@@ -28,22 +35,29 @@ static ORIGIN_NORETURN void panic_halt(void)
         __asm__ volatile ("cli; hlt");
 }
 
-/*
- * Report a fatal kernel error.
+/**
+ * Report a fatal kernel error and halt the system.
  *
- * message may be NULL. Register capture and diagnostic output are
- * performed before the processor is halted.
+ * Panic diagnostics are written directly to the serial port so that
+ * reporting remains independent of framebuffer and console state.
+ *
+ * The processor's register context is captured before the diagnostic
+ * register dump is generated.
+ *
+ * @param message Description of the fatal error, or NULL if unavailable.
  */
 ORIGIN_NORETURN void panic(const char *message)
 {
     /* Prevent maskable interrupts from interrupting panic reporting. */
     __asm__ volatile ("cli" ::: "memory");
 
+    /* Print the panic banner. */
     serial_write("\n");
     serial_write("========================================\n");
     serial_write("       ORIGIN OS - KERNEL PANIC\n");
     serial_write("========================================\n\n");
 
+    /* Report the panic reason when one is available. */
     serial_write("Reason: ");
 
     if (message != NULL)
@@ -58,15 +72,16 @@ ORIGIN_NORETURN void panic(const char *message)
     serial_write("\n\n");
 
     /*
-     * Capture the CPU state before performing further diagnostic work.
-     * The assembly routine must match the context structure's layout.
+     * Capture the processor context before performing the register
+     * dump. The assembly implementation must match the structure
+     * layout defined by ORIGIN_REGISTER_CONTEXT.
      */
     ORIGIN_REGISTER_CONTEXT context;
     register_capture(&context);
 
     serial_write("Register snapshot:\n");
 
-    /* General-purpose registers. */
+    /* Dump general-purpose registers. */
     panic_write_hex64("RAX:    ", context.general_purpose_registers.RAX);
     panic_write_hex64("RBX:    ", context.general_purpose_registers.RBX);
     panic_write_hex64("RCX:    ", context.general_purpose_registers.RCX);
@@ -83,14 +98,14 @@ ORIGIN_NORETURN void panic(const char *message)
     panic_write_hex64("R14:    ", context.general_purpose_registers.R14);
     panic_write_hex64("R15:    ", context.general_purpose_registers.R15);
 
-    /* Stack and execution state supplied by the capture routine. */
+    /* Dump stack and execution state. */
     panic_write_hex64("RSP:    ", context.stack_and_execution.RSP);
     panic_write_hex64("RIP:    ", context.stack_and_execution.RIP);
     panic_write_hex64("RFLAGS: ", context.stack_and_execution.RFLAGS);
 
     /*
      * UINT64_MAX indicates that exception metadata is unavailable.
-     * Otherwise, report the vector and associated error code.
+     * Otherwise, report the captured exception vector and error code.
      */
     if (context.exception_vector != UINT64_MAX)
     {
@@ -109,6 +124,7 @@ ORIGIN_NORETURN void panic(const char *message)
         serial_write("Exception metadata: unavailable\n");
     }
 
+    /* Indicate that panic handling has completed. */
     serial_write("\nSystem halted.\n");
 
     panic_halt();
