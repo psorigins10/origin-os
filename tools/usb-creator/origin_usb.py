@@ -1,8 +1,24 @@
 #!/usr/bin/env python3
-"""Create a bootable Origin OS UEFI USB drive (Windows and Linux).
+"""
+ORIGIN OS
+x86-64 Operating System
 
-This utility ERASES the selected USB disk. It requires administrator/root
-permissions and asks for explicit confirmation before modifying a disk.
+Copyright (c) 2026 ORIGIN OS Contributors
+
+Author:     Parav Sharma (PSOrigins)
+Contact:    psorigins10@gmail.com
+
+Licensed under the Apache License, Version 2.0.
+See the LICENSE file in the project root for details.
+
+SPDX-License-Identifier: Apache-2.0
+
+Create a bootable ORIGIN OS UEFI USB drive on Windows or Linux.
+
+WARNING:
+    This utility erases the selected USB disk. It requires administrator
+    or root permissions and obtains explicit confirmation before modifying
+    the selected device.
 """
 
 from __future__ import annotations
