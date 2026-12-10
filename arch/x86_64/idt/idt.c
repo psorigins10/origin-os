@@ -28,6 +28,17 @@
     (ORIGIN_IDT_PRESENT | ORIGIN_IDT_DPL0 | \
      ORIGIN_IDT_INTERRUPT_GATE)
 
+/* CPU exceptions occupy vectors 0-31. */
+#define ORIGIN_EXCEPTION_COUNT 32U
+
+/* The double-fault gate uses a dedicated stack through IST1. */
+#define ORIGIN_DOUBLE_FAULT_VECTOR 8U
+#define ORIGIN_DOUBLE_FAULT_IST    1U
+
+/* Legacy PIC IRQs 0-15 are remapped to vectors 32-47. */
+#define ORIGIN_IRQ_VECTOR_BASE 32U
+#define ORIGIN_IRQ_COUNT       16U
+
 /* Verify the architectural size of an x86-64 IDT gate. */
 _Static_assert(
     sizeof(IDT_GATE) == 16,
@@ -44,11 +55,15 @@ static IDTR idtr;
 extern void idt_load(const IDTR *idtr_pointer);
 extern void idt_read(IDTR *idtr_pointer);
 
-/* Exception entry points implemented in assembly. */
-extern void divide_error_handler(void);
-extern void double_fault_handler(void);
-extern void general_protection_handler(void);
-extern void page_fault_handler(void);
+/*
+ * Entry-stub address tables implemented in assembly.
+ *
+ * isr_stub_table[n] is the entry stub for CPU exception vector n.
+ * irq_stub_table[n] is the entry stub for hardware IRQ n, which is
+ * delivered on vector ORIGIN_IRQ_VECTOR_BASE + n after PIC remapping.
+ */
+extern void *isr_stub_table[ORIGIN_EXCEPTION_COUNT];
+extern void *irq_stub_table[ORIGIN_IRQ_COUNT];
 
 /*
  * Configures one IDT entry.
@@ -93,8 +108,8 @@ static void idt_set_gate(
 /*
  * Initializes and loads the Interrupt Descriptor Table.
  *
- * Unconfigured entries remain absent. Only vectors with implemented
- * exception handlers are marked present.
+ * All 32 CPU exception vectors and the 16 legacy PIC IRQ vectors
+ * (32-47) are installed. Remaining entries stay absent.
  */
 void idt_init(void)
 {
@@ -108,33 +123,30 @@ void idt_init(void)
     idtr.limit = (uint16_t)(sizeof(idt) - 1);
     idtr.base = (uint64_t)(uintptr_t)idt;
 
-    /* Vector 0: Divide Error (#DE). */
-    idt_set_gate(
-        0,
-        (uintptr_t)divide_error_handler,
-        0
-    );
+    /* Install CPU exception vectors 0-31. */
+    for (uint8_t vector = 0; vector < ORIGIN_EXCEPTION_COUNT; ++vector)
+    {
+        /* Double fault runs on its dedicated IST1 stack. */
+        uint8_t ist = (vector == ORIGIN_DOUBLE_FAULT_VECTOR)
+            ? ORIGIN_DOUBLE_FAULT_IST
+            : 0;
 
-    /* Vector 8: Double Fault (#DF), using IST1. */
-    idt_set_gate(
-        8,
-        (uintptr_t)double_fault_handler,
-        1
-    );
+        idt_set_gate(
+            vector,
+            (uintptr_t)isr_stub_table[vector],
+            ist
+        );
+    }
 
-    /* Vector 13: General Protection Fault (#GP). */
-    idt_set_gate(
-        13,
-        (uintptr_t)general_protection_handler,
-        0
-    );
-
-    /* Vector 14: Page Fault (#PF). */
-    idt_set_gate(
-        14,
-        (uintptr_t)page_fault_handler,
-        0
-    );
+    /* Install hardware IRQ vectors 32-47. */
+    for (uint8_t irq = 0; irq < ORIGIN_IRQ_COUNT; ++irq)
+    {
+        idt_set_gate(
+            (uint8_t)(ORIGIN_IRQ_VECTOR_BASE + irq),
+            (uintptr_t)irq_stub_table[irq],
+            0
+        );
+    }
 
     /* Activate the initialized IDT on the current CPU. */
     idt_load(&idtr);
