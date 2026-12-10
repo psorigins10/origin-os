@@ -13,6 +13,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "origin/boot/boot_info.h"
@@ -24,6 +25,11 @@
 #include "origin/drivers/serial/serial.h"
 #include "origin/arch/x86_64/gdt/gdt.h"
 #include "origin/arch/x86_64/idt/idt.h"
+#include "origin/drivers/pic/pic.h"
+#include "origin/drivers/timer/pit.h"
+#include "origin/drivers/input/ps2.h"
+#include "origin/drivers/input/keyboard.h"
+#include "origin/drivers/input/mouse.h"
 #include "origin/tests/memory/memory_map_dump.h"
 
 /**
@@ -132,6 +138,42 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
 
     /* Report successful initialization through the serial port. */
     serial_write("ORIGIN OS: READY to launch\n");
+
+    /*
+     * Hardware interrupts.
+     *
+     * The PIC is remapped away from the CPU exception vectors and
+     * every line is masked; each driver unmasks only its own line
+     * when it registers a handler.
+     */
+    pic_remap();
+    pit_init(100);
+
+    /*
+     * PS/2 keyboard and mouse. Device setup is polled with interrupts
+     * still disabled; ps2_start() then enables the device IRQs.
+     */
+    if (ps2_init())
+    {
+        bool keyboard_ok = keyboard_init();
+        bool mouse_ok = mouse_init(BootInfo->fb_width,
+                                   BootInfo->fb_height);
+
+        if (!keyboard_ok)
+            serial_write("[PS2] keyboard did not respond\n");
+
+        ps2_start(keyboard_ok, mouse_ok);
+    }
+    else
+    {
+        serial_write("[PS2] no i8042 controller found\n");
+    }
+
+    /*
+     * Every console write above has finished, so it is now safe to
+     * let interrupt handlers print. Interrupts stay off until here.
+     */
+    __asm__ volatile ("sti");
 
     /*
      * Keep the processor idle until another kernel subsystem,
