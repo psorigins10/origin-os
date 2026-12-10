@@ -157,8 +157,14 @@ set(ORIGIN_KERNEL_C_SOURCES
     mm/phys.c
     mm/page.c
     drivers/serial/serial.c
+    drivers/pic/pic.c
+    drivers/timer/pit.c
+    drivers/input/ps2.c
+    drivers/input/keyboard.c
+    drivers/input/mouse.c
     arch/x86_64/gdt/gdt.c
     arch/x86_64/idt/idt.c
+    arch/x86_64/idt/irq.c
     arch/x86_64/idt/exception.c
     tests/memory/memory_map_dump.c
 )
