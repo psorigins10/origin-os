@@ -16,6 +16,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "origin/console/console.h"
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/ps2.h"
 #include "origin/drivers/serial/serial.h"
@@ -194,6 +195,37 @@ void keyboard_handle_byte(uint8_t byte)
         break;
     }
 
+    /*
+     * Extended navigation keys control the console viewport. The actual
+     * framebuffer redraw is deferred to console_service() in the idle loop.
+     */
+    if (extended && !released)
+    {
+        switch (code)
+        {
+        case 0x49: /* Page Up */
+            console_scroll((int32_t)console_page_lines());
+            break;
+
+        case 0x51: /* Page Down */
+            console_scroll(-(int32_t)console_page_lines());
+            break;
+
+        case 0x47: /* Home: oldest retained output */
+            console_scroll(1000000);
+            break;
+
+        case 0x4F: /* End: return to live output */
+            console_scroll_to_bottom();
+            break;
+
+        default:
+            break;
+        }
+
+        return;
+    }
+
     /* Only key presses of the main block produce characters. */
     if (released || extended || code >= 0x3A)
         return;
@@ -214,5 +246,8 @@ void keyboard_handle_byte(uint8_t byte)
     (void)alt_down;
 
     buffer_push(character);
+
+    /* Interactive typing returns the terminal to its live output. */
+    console_scroll_to_bottom();
     echo(character);
 }

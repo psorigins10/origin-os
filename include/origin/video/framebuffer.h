@@ -75,4 +75,21 @@ void framebuffer_draw_string(
     uint32_t color
 );
 
+/**
+ * Draw one complete opaque 8x16 terminal cell.
+ *
+ * @param character  ASCII character (non-ASCII values render as '?').
+ * @param pixel_x    Horizontal pixel coordinate.
+ * @param pixel_y    Vertical pixel coordinate.
+ * @param foreground Glyph color.
+ * @param background Cell background color.
+ */
+void framebuffer_draw_cell(
+    const char character,
+    uint32_t pixel_x,
+    uint32_t pixel_y,
+    uint32_t foreground,
+    uint32_t background
+);
+
 #endif /* ORIGIN_FRAMEBUFFER_H */

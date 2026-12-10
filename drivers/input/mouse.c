@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "origin/console/console.h"
 #include "origin/drivers/input/mouse.h"
 #include "origin/drivers/input/ps2.h"
 #include "origin/drivers/serial/serial.h"
@@ -27,6 +28,13 @@
 #ifndef ORIGIN_MOUSE_REPORT_BUTTONS
 #define ORIGIN_MOUSE_REPORT_BUTTONS 1
 #endif
+
+/* Wheel packets are consumed by the console; logging each one is noisy. */
+#ifndef ORIGIN_MOUSE_REPORT_WHEEL
+#define ORIGIN_MOUSE_REPORT_WHEEL 0
+#endif
+
+#define ORIGIN_MOUSE_SCROLL_LINES 3
 
 /* Mouse commands. */
 #define MOUSE_CMD_RESET         0xFF
@@ -188,6 +196,7 @@ static int32_t clamp(int32_t value, uint32_t limit)
     return value;
 }
 
+#if ORIGIN_MOUSE_REPORT_BUTTONS || ORIGIN_MOUSE_REPORT_WHEEL
 static void append(char *destination, size_t capacity,
                    size_t *length, const char *text)
 {
@@ -197,7 +206,6 @@ static void append(char *destination, size_t capacity,
     destination[*length] = '\0';
 }
 
-#if ORIGIN_MOUSE_REPORT_BUTTONS
 static void report_event(const char *label)
 {
     char line[112];
@@ -254,7 +262,7 @@ static void process_packet(void)
             if ((wheel & 0x08) != 0)
                 wheel -= 16;
 
-            state.wheel -= wheel;
+            state.wheel += wheel;
 
             if ((packet[3] & 0x10U) != 0)
                 buttons |= ORIGIN_MOUSE_BUTTON_BACK;
@@ -264,7 +272,7 @@ static void process_packet(void)
         }
         else
         {
-            state.wheel -= (int8_t)packet[3];
+            state.wheel += (int8_t)packet[3];
         }
     }
 
@@ -273,14 +281,24 @@ static void process_packet(void)
     state.y = clamp(state.y - dy, bound_height);
     state.buttons = buttons;
 
+    /*
+     * The public wheel counter is positive for wheel-up. Queue scrolling
+     * only; console_service() performs framebuffer rendering later.
+     */
+    int32_t wheel_delta = state.wheel - previous_wheel;
+    if (wheel_delta != 0)
+        console_scroll(wheel_delta * ORIGIN_MOUSE_SCROLL_LINES);
+
 #if ORIGIN_MOUSE_REPORT_BUTTONS
     if (buttons != previous_buttons)
         report_event("buttons");
-    else if (state.wheel != previous_wheel)
+#endif
+
+#if ORIGIN_MOUSE_REPORT_WHEEL
+    if (wheel_delta != 0 && buttons == previous_buttons)
         report_event("wheel");
 #else
     (void)previous_buttons;
-    (void)previous_wheel;
 #endif
 }
 

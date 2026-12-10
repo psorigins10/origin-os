@@ -258,3 +258,39 @@ void framebuffer_draw_character(
         }
     }
 }
+
+/**
+ * Draw one complete 8x16 terminal cell.
+ *
+ * Both foreground and background pixels are written. This is important
+ * when replacing a character with a space or a narrower glyph.
+ */
+void framebuffer_draw_cell(
+    const char character,
+    uint32_t pixel_x,
+    uint32_t pixel_y,
+    uint32_t foreground,
+    uint32_t background
+)
+{
+    uint8_t code = (uint8_t)character;
+    if (code >= 128U)
+        code = (uint8_t)'?';
+
+    const uint8_t *glyph = font8x16[code];
+
+    for (uint32_t row = 0; row < 16U; ++row)
+    {
+        uint8_t row_data = glyph[row];
+
+        for (uint32_t column = 0; column < 8U; ++column)
+        {
+            put_pixel(
+                pixel_x + column,
+                pixel_y + row,
+                (row_data & (0x80U >> column)) ? foreground : background
+            );
+        }
+    }
+}
+

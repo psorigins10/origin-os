@@ -57,7 +57,25 @@ void console_headLine(
     origin_color_t color
 );
 
-/* Clears the console and resets its cursor position. */
+/* Clears the console and resets its cursor position and scrollback. */
 void console_clear(void);
+
+/*
+ * Queue a scroll request. Positive values move toward older output;
+ * negative values move toward newer output. Safe from IRQ context.
+ */
+void console_scroll(int32_t lines);
+
+/* Queue a request to return to the live bottom of the console. */
+void console_scroll_to_bottom(void);
+
+/* Number of lines in a page-sized scroll, with a minimum of one. */
+uint32_t console_page_lines(void);
+
+/*
+ * Apply queued scrolling and redraw the viewport. Call from the kernel
+ * main/idle context, not from a hardware interrupt handler.
+ */
+void console_service(void);
 
 #endif

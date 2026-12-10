@@ -180,5 +180,10 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
      * such as the scheduler, takes control.
      */
     for (;;)
+    {
         __asm__ volatile ("hlt");
+
+        /* Apply queued mouse-wheel and keyboard scroll requests. */
+        console_service();
+    }
 }
