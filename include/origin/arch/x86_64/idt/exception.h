@@ -33,8 +33,12 @@
  * of the assembly stub's push sequence.
  *
  * The vector and error code are normalized by the assembly stub.
- * RIP, CS, and RFLAGS are saved by the processor during exception
- * delivery. CR2 is captured separately for page-fault diagnostics.
+ * RIP, CS, RFLAGS, RSP, and SS are pushed by the processor during
+ * exception delivery. In 64-bit mode the processor always pushes RSP
+ * and SS, even when no privilege-level change occurs.
+ *
+ * CR2 is not part of this frame. Page-fault handlers read it
+ * directly when they need the faulting address.
  */
 typedef struct {
     /* General-purpose registers. */
@@ -62,9 +66,8 @@ typedef struct {
     uint64_t rip;
     uint64_t cs;
     uint64_t rflags;
-
-    /* Faulting linear address, captured from CR2. */
-    uint64_t cr2;
+    uint64_t rsp;
+    uint64_t ss;
 } ORIGIN_EXCEPTION_FRAME;
 
 /* Verify the general-purpose register offsets. */
@@ -91,12 +94,14 @@ ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, cs) == 18 * 8,
 ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, rflags) == 19 * 8,
     "rflags offset incorrect");
 
-/* Verify the page-fault address offset. */
-ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, cr2) == 20 * 8,
-    "cr2 offset incorrect");
+ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, rsp) == 20 * 8,
+    "rsp offset incorrect");
+
+ORIGIN_STATIC_ASSERT(offsetof(ORIGIN_EXCEPTION_FRAME, ss) == 21 * 8,
+    "ss offset incorrect");
 
 /* Verify the complete exception frame size. */
-ORIGIN_STATIC_ASSERT(sizeof(ORIGIN_EXCEPTION_FRAME) == 21 * 8,
+ORIGIN_STATIC_ASSERT(sizeof(ORIGIN_EXCEPTION_FRAME) == 22 * 8,
     "exception frame size incorrect");
 
 #endif
