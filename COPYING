@@ -1,0 +1,99 @@
+# ORIGIN OS — COPYING AND CONTRIBUTION NOTICE
+
+Copyright 2026 PSOrigins and ORIGIN OS contributors.
+
+ORIGIN OS is open-source software distributed under the **Apache License, Version 2.0**.
+
+## 1. License
+
+All original ORIGIN OS source code, documentation, build scripts, and project materials are licensed under the Apache License, Version 2.0, unless a particular file or component explicitly states otherwise.
+
+A complete copy of the Apache License, Version 2.0, must be included in the repository as `LICENSE`.
+
+Official license:
+https://www.apache.org/licenses/LICENSE-2.0
+
+SPDX License Identifier: `Apache-2.0`
+
+You may use, study, modify, and redistribute ORIGIN OS under the terms of that license.
+
+## 2. Contributions
+
+Contributions to ORIGIN OS are welcome.
+
+By intentionally submitting a contribution for inclusion in this project, you agree that your contribution is submitted under the Apache License, Version 2.0, unless a separate written agreement applies.
+
+Contributors retain copyright ownership of their original contributions.
+
+Please ensure that:
+- You have the legal right to submit the code.
+- Your contribution does not knowingly violate another project's license.
+- Third-party code is properly attributed and its license is documented.
+- You do not submit proprietary or confidential code without authorization.
+- You clearly identify any substantial third-party components.
+
+## 3. Source Code and Technical Contributions
+
+ORIGIN OS is an educational operating system project focused on understanding computer architecture, firmware, boot processes, kernels, and low-level systems programming.
+
+Contributions may include:
+
+- UEFI bootloader development.
+- Kernel development and architecture.
+- Physical and virtual memory management.
+- Interrupt handling and CPU initialization.
+- Device drivers and hardware interfaces.
+- Filesystem implementation.
+- Process and thread management.
+- System calls and userspace development.
+- Build systems, testing infrastructure, and documentation.
+
+Technical contributions should prioritize correctness, maintainability, portability where applicable, and clear separation of responsibilities.
+
+## 4. Code Quality Expectations
+
+Contributors are encouraged to:
+
+- Follow the existing project architecture and coding conventions.
+- Keep modules focused on clearly defined responsibilities.
+- Avoid unnecessary dependencies.
+- Document hardware-specific assumptions and low-level behavior.
+- Handle errors and exceptional conditions explicitly.
+- Avoid unexplained magic numbers and undocumented hardware constants.
+- Test changes in an appropriate environment, such as QEMU, before submission.
+- Include relevant build and testing instructions.
+
+Changes to boot protocols, shared structures, memory layouts, or kernel interfaces should be documented carefully because they may affect multiple components.
+
+## 5. Third-Party Components
+
+ORIGIN OS may use third-party libraries, tools, headers, firmware interfaces, or other external components.
+
+Such components may be subject to their own licenses and copyright notices.
+
+The Apache License applied to ORIGIN OS does not automatically replace or override the licenses of third-party components.
+
+Redistributions must preserve applicable third-party notices and comply with their respective license terms.
+
+## 6. Changes and Attribution
+
+When redistributing modified versions of ORIGIN OS, comply with the Apache License requirements, including retaining applicable notices and marking modified files appropriately.
+
+Do not remove existing copyright, license, patent, or attribution notices.
+
+The ORIGIN OS name and branding are not automatically granted for unrestricted use by the Apache License.
+
+## 7. Disclaimer
+
+ORIGIN OS is provided on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, subject to the terms of the Apache License, Version 2.0.
+
+Refer to the `LICENSE` file for the complete legal terms, warranty disclaimer, and limitation of liability.
+
+---
+
+**Project:** ORIGIN OS  
+**License:** Apache License 2.0  
+**SPDX Identifier:** Apache-2.0  
+**Repository:** https://github.com/psorigins10/origin-os
+
+Built to understand how computers work.
