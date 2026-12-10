@@ -164,7 +164,16 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height)
     ps2_flush();
     active = true;
 
-    serial_write("[MOUSE] PS/2 mouse ready\n");
+    {
+        char digits[21];
+
+        serial_write("[MOUSE] PS/2 mouse ready, device id ");
+        serial_write(origin_fmt_u64(digits, device_id));
+        serial_write(device_id >= MOUSE_ID_WHEEL
+                         ? " (scroll wheel supported)\n"
+                         : " (no scroll wheel reported)\n");
+    }
+
     return true;
 }
 
@@ -189,21 +198,25 @@ static void append(char *destination, size_t capacity,
 }
 
 #if ORIGIN_MOUSE_REPORT_BUTTONS
-static void report_buttons(void)
+static void report_event(const char *label)
 {
-    char line[96];
+    char line[112];
     char digits[22];
     size_t length = 0;
 
     line[0] = '\0';
 
-    append(line, sizeof(line), &length, "[MOUSE] buttons=");
+    append(line, sizeof(line), &length, "[MOUSE] ");
+    append(line, sizeof(line), &length, label);
+    append(line, sizeof(line), &length, " buttons=");
     append(line, sizeof(line), &length,
            (state.buttons & ORIGIN_MOUSE_BUTTON_LEFT) ? "L" : "-");
     append(line, sizeof(line), &length,
            (state.buttons & ORIGIN_MOUSE_BUTTON_MIDDLE) ? "M" : "-");
     append(line, sizeof(line), &length,
            (state.buttons & ORIGIN_MOUSE_BUTTON_RIGHT) ? "R" : "-");
+    append(line, sizeof(line), &length, " wheel=");
+    append(line, sizeof(line), &length, origin_fmt_i64(digits, state.wheel));
     append(line, sizeof(line), &length, " x=");
     append(line, sizeof(line), &length, origin_fmt_i64(digits, state.x));
     append(line, sizeof(line), &length, " y=");
@@ -228,6 +241,7 @@ static void process_packet(void)
     int32_t dy = (int32_t)packet[2] - (int32_t)(((uint32_t)flags << 3) & 0x100U);
 
     uint8_t previous_buttons = state.buttons;
+    int32_t previous_wheel = state.wheel;
     uint8_t buttons = flags & 0x07U;
 
     if (packet_size == 4)
@@ -261,9 +275,12 @@ static void process_packet(void)
 
 #if ORIGIN_MOUSE_REPORT_BUTTONS
     if (buttons != previous_buttons)
-        report_buttons();
+        report_event("buttons");
+    else if (state.wheel != previous_wheel)
+        report_event("wheel");
 #else
     (void)previous_buttons;
+    (void)previous_wheel;
 #endif
 }
 
