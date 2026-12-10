@@ -16,6 +16,8 @@
 #include <stdint.h>
 
 #include <origin/arch/x86_64/idt/exception.h>
+#include <origin/arch/x86_64/idt/irq.h>
+#include <origin/drivers/serial/serial.h>
 #include <origin/printk/printk.h>
 
 /*
@@ -45,19 +47,40 @@ static void format_hex64(char buffer[19], uint64_t value)
 }
 
 /*
- * Dispatches a CPU exception.
+ * Writes a fatal-exception message to both the framebuffer console
+ * and the serial port. The serial copy survives a full or unusable
+ * screen, and works on machines where only the serial log is read.
+ */
+static void report(const char *text)
+{
+    printk(text);
+    serial_write(text);
+}
+
+/* Writes "label" followed by a formatted 64-bit value. */
+static void report_value(const char *label, uint64_t value)
+{
+    char text[19];
+
+    format_hex64(text, value);
+
+    report(label);
+    report(text);
+}
+
+/*
+ * Dispatches an interrupt or CPU exception.
  *
- * Receives the register frame constructed by the assembly exception
- * entry stubs through the x86-64 calling convention.
+ * Receives the register frame constructed by the assembly entry
+ * stubs through the x86-64 calling convention.
  *
- * Reports essential diagnostic information and halts execution.
+ * Hardware IRQs (vectors 32-47) are routed to their registered
+ * handlers and then return to the interrupted code. Anything else
+ * is a fatal CPU exception: the state is reported and the kernel
+ * halts.
  */
 void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
 {
-    char vector_text[19];
-    char error_text[19];
-    char rip_text[19];
-
     /*
      * A null frame indicates an invalid exception-entry state.
      * Avoid dereferencing it and halt without further diagnostics.
@@ -70,20 +93,27 @@ void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
         }
     }
 
-    /* Convert the exception fields into fixed-width hexadecimal strings. */
-    format_hex64(vector_text, frame->vector);
-    format_hex64(error_text, frame->error_code);
-    format_hex64(rip_text, frame->rip);
+    /* Hardware interrupts are handled and resumed, not fatal. */
+    if (irq_dispatch(frame))
+        return;
 
     /* Report the exception and its associated processor state. */
-    printk("ORIGIN OS: FATAL EXCEPTION\n");
-    printk("Vector: ");
-    printk(vector_text);
-    printk("\nError code: ");
-    printk(error_text);
-    printk("\nRIP: ");
-    printk(rip_text);
-    printk("\n");
+    report("\nORIGIN OS: FATAL EXCEPTION\n");
+    report_value("Vector: ", frame->vector);
+    report_value("\nError code: ", frame->error_code);
+    report_value("\nRIP: ", frame->rip);
+    report_value("\nRSP: ", frame->rsp);
+
+    /* A page fault also reports the address that was accessed. */
+    if (frame->vector == 14)
+    {
+        uint64_t faulting_address;
+
+        __asm__ volatile ("mov %%cr2, %0" : "=r"(faulting_address));
+        report_value("\nCR2: ", faulting_address);
+    }
+
+    report("\n");
 
     /* Fatal exceptions terminate normal kernel execution. */
     for (;;)
