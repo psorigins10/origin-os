@@ -17,7 +17,8 @@
 
 #include <origin/arch/x86_64/idt/exception.h>
 #include <origin/arch/x86_64/idt/irq.h>
-#include <origin/drivers/serial/serial.h>
+#include <origin/console/console.h>
+#include <origin/log/log.h>
 #include <origin/printk/printk.h>
 
 /*
@@ -47,14 +48,14 @@ static void format_hex64(char buffer[19], uint64_t value)
 }
 
 /*
- * Writes a fatal-exception message to both the framebuffer console
- * and the serial port. The serial copy survives a full or unusable
- * screen, and works on machines where only the serial log is read.
+ * Writes a fatal-exception message. origin_log_emergency() is called
+ * before the first report, which makes printk write synchronously to
+ * BOTH the framebuffer console and the serial port regardless of the
+ * build's log sinks, so the failure is never hidden.
  */
 static void report(const char *text)
 {
-    printk(text);
-    serial_write(text);
+    printk_color(text, ORIGIN_COLOR_RED);
 }
 
 /* Writes "label" followed by a formatted 64-bit value. */
@@ -98,6 +99,7 @@ void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
         return;
 
     /* Report the exception and its associated processor state. */
+    origin_log_emergency();
     report("\nORIGIN OS: FATAL EXCEPTION\n");
     report_value("Vector: ", frame->vector);
     report_value("\nError code: ", frame->error_code);
@@ -114,6 +116,9 @@ void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
     }
 
     report("\n");
+
+    /* Make sure the final lines are actually painted before halting. */
+    console_flush();
 
     /* Fatal exceptions terminate normal kernel execution. */
     for (;;)
