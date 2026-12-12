@@ -199,8 +199,9 @@ void framebuffer_draw_string(
 /**
  * Fill the visible framebuffer area with a single color.
  *
- * Pixels are written individually through put_pixel(), preserving
- * the framebuffer pitch and bounds checks.
+ * Whole scanlines are written through a single pointer. Padding pixels
+ * beyond the visible width (the pitch tail) are left untouched, and the
+ * descriptor's fb_size is still honoured.
  *
  * @param color Fill color.
  */
@@ -209,12 +210,22 @@ void framebuffer_clear(uint32_t color)
     if (g_fb == 0)
         return;
 
+    volatile uint32_t *fb =
+        (volatile uint32_t *)(uintptr_t)g_fb->fb_base;
+
+    const uint64_t pixel_count = g_fb->fb_size / sizeof(uint32_t);
+
     for (uint32_t y = 0; y < g_fb->fb_height; y++)
     {
+        const uint64_t first = (uint64_t)y * g_fb->fb_pixels_per_scanline;
+
+        if (first + g_fb->fb_width > pixel_count)
+            break;
+
+        volatile uint32_t *row = fb + first;
+
         for (uint32_t x = 0; x < g_fb->fb_width; x++)
-        {
-            put_pixel(x, y, color);
-        }
+            row[x] = color;
     }
 }
 
@@ -264,6 +275,11 @@ void framebuffer_draw_character(
  *
  * Both foreground and background pixels are written. This is important
  * when replacing a character with a space or a narrower glyph.
+ *
+ * The cell is clipped against the framebuffer once and then written one
+ * scanline at a time. The console redraws thousands of cells when the
+ * log scrolls, so this path avoids per-pixel bounds checks and
+ * multiplications.
  */
 void framebuffer_draw_cell(
     const char character,
@@ -273,24 +289,43 @@ void framebuffer_draw_cell(
     uint32_t background
 )
 {
+    if (g_fb == 0 ||
+        pixel_x >= g_fb->fb_width ||
+        pixel_y >= g_fb->fb_height)
+        return;
+
     uint8_t code = (uint8_t)character;
     if (code >= 128U)
         code = (uint8_t)'?';
 
     const uint8_t *glyph = font8x16[code];
 
-    for (uint32_t row = 0; row < 16U; ++row)
-    {
-        uint8_t row_data = glyph[row];
+    uint32_t columns = g_fb->fb_width - pixel_x;
+    uint32_t rows = g_fb->fb_height - pixel_y;
 
-        for (uint32_t column = 0; column < 8U; ++column)
-        {
-            put_pixel(
-                pixel_x + column,
-                pixel_y + row,
-                (row_data & (0x80U >> column)) ? foreground : background
-            );
-        }
+    if (columns > 8U)
+        columns = 8U;
+    if (rows > 16U)
+        rows = 16U;
+
+    const uint64_t pixel_count = g_fb->fb_size / sizeof(uint32_t);
+    volatile uint32_t *fb =
+        (volatile uint32_t *)(uintptr_t)g_fb->fb_base;
+
+    for (uint32_t row = 0; row < rows; ++row)
+    {
+        const uint64_t first =
+            (uint64_t)(pixel_y + row) * g_fb->fb_pixels_per_scanline +
+            pixel_x;
+
+        if (first + columns > pixel_count)
+            return;
+
+        volatile uint32_t *line = fb + first;
+        const uint8_t row_data = glyph[row];
+
+        for (uint32_t column = 0; column < columns; ++column)
+            line[column] =
+                (row_data & (0x80U >> column)) ? foreground : background;
     }
 }
-
