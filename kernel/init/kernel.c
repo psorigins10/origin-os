@@ -31,6 +31,7 @@
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/mouse.h"
 #include "origin/tests/memory/memory_map_dump.h"
+#include "origin/log/log.h"
 
 /**
  * Halt the processor when early kernel initialization fails.
@@ -46,12 +47,43 @@ static _Noreturn void kernel_halt(void)
         __asm__ volatile ("cli; hlt");
 }
 
+/*
+ * Report a boot failure before the framebuffer console exists. Only the
+ * serial port is usable at this point.
+ */
+static _Noreturn void boot_error_early(const char *message)
+{
+    serial_write("BOOT ERROR: ");
+    serial_write(message);
+    serial_write("\n");
+    kernel_halt();
+}
+
+/*
+ * Report a boot failure once the console is up. The message goes to the
+ * screen and the serial port no matter which log sinks the build chose.
+ */
+static _Noreturn void boot_error(const char *message)
+{
+    origin_log_emergency();
+    printk_color("BOOT ERROR: ", ORIGIN_COLOR_RED);
+    printk_color(message, ORIGIN_COLOR_RED);
+    printk_color("\n", ORIGIN_COLOR_RED);
+    console_flush();
+    kernel_halt();
+}
+
 /**
  * Kernel entry point.
  *
  * Receives the boot information structure from the bootloader and
  * initializes the kernel's early memory, display, and interrupt
  * infrastructure.
+ *
+ * Every step is reported through the KLOG_* channels. Which of those
+ * messages are compiled in, and where they are shown (screen, serial
+ * or both), is chosen when the kernel is built; see the CMake log
+ * presets in cmake/LogPresets.cmake.
  *
  * @param BootInfo Boot information describing the resources provided
  *                 by the bootloader.
@@ -63,24 +95,66 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
 
     /* Reject a missing boot information structure. */
     if (BootInfo == NULL)
-    {
-        serial_write("BOOT ERROR: BootInfo is NULL\n");
-        kernel_halt();
-    }
+        boot_error_early("BootInfo is NULL");
 
     /* Validate the boot information structure's identification magic. */
     if (BootInfo->magic != ORIGIN_BOOT_MAGIC)
-    {
-        serial_write("BOOT ERROR: Invalid boot information magic\n");
-        kernel_halt();
-    }
+        boot_error_early("Invalid boot information magic");
 
     /* Ensure that the bootloader uses a supported protocol version. */
     if (BootInfo->boot_protocol_major != ORIGIN_BOOT_PROTOCOL_MAJOR)
+        boot_error_early("Unsupported boot protocol version");
+
+    /*
+     * Bring up the framebuffer console before anything else, so that
+     * every log line from here on can reach the screen. The screen is
+     * cleared exactly once, here, and never again: clearing later would
+     * erase the boot log.
+     */
+    framebuffer_init(BootInfo);
+    console_init(BootInfo);
+    console_clear();
+
+    console_headLine(
+        "Welcome to ORIGIN OS",
+        40,
+        40,
+        3,
+        ORIGIN_COLOR_WHITE
+    );
+
+    origin_log_print_config();
+
     {
-        serial_write("BOOT ERROR: Unsupported boot protocol version\n");
-        kernel_halt();
+        uint32_t columns;
+        uint32_t rows;
+
+        console_get_size(&columns, &rows);
+
+        KLOG_INFO(VIDEO, "framebuffer %ux%u, %u pixels per scanline, "
+                         "base 0x%lx, %lu KiB",
+                  (unsigned)BootInfo->fb_width,
+                  (unsigned)BootInfo->fb_height,
+                  (unsigned)BootInfo->fb_pixels_per_scanline,
+                  (unsigned long)BootInfo->fb_base,
+                  (unsigned long)(BootInfo->fb_size / 1024U));
+        KLOG_INFO(CONSOLE, "text console %ux%u cells (8x16 font)",
+                  (unsigned)columns, (unsigned)rows);
     }
+
+    KLOG_INFO(SERIAL, "COM1 initialized (115200 8N1)");
+
+    /*
+     * Initialize the GDT and TSS before loading the IDT.
+     *
+     * The double-fault interrupt gate uses IST1, whose stack pointer
+     * is configured through the TSS.
+     */
+    gdt_init();
+    KLOG_INFO(CPU, "GDT and TSS loaded");
+
+    idt_init();
+    KLOG_INFO(CPU, "IDT loaded (exceptions and IRQ stubs installed)");
 
     /*
      * Import the final UEFI memory map before initializing subsystems
@@ -92,52 +166,16 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     ORIGIN_MEMORY_MAP_INFO memory_map_info = {0};
 
     if (!origin_memory_map_init(BootInfo, &memory_map_info))
-    {
-        serial_write("BOOT ERROR: Invalid or unavailable memory map\n");
-        kernel_halt();
-    }
+        boot_error("Invalid or unavailable memory map");
 
-    /*
-     * Initialize framebuffer output and the text console after
-     * validating the boot information and importing the memory map.
-     */
-    framebuffer_init(BootInfo);
-    console_init(BootInfo);
+    KLOG_INFO(MM, "memory map initialized: %lu descriptors, "
+                  "%lu conventional regions, %lu MiB usable",
+              (unsigned long)memory_map_info.descriptor_count,
+              (unsigned long)memory_map_info.conventional_region_count,
+              (unsigned long)(memory_map_info.conventional_bytes >> 20));
 
-    /*
-     * Initialize the GDT and TSS before loading the IDT.
-     *
-     * The double-fault interrupt gate uses IST1, whose stack pointer
-     * is configured through the TSS.
-     */
-    gdt_init();
-    idt_init();
-
-    printk("[MM] Memory map initialized successfully.\n");
-
-    /* Prepare the initial kernel display. */
-    console_clear();
-
-    console_headLine(
-        "Welcome to ORIGIN OS",
-        40,
-        40,
-        3,
-        ORIGIN_COLOR_WHITE
-    );
-
-    /* Report the kernel initialization status. */
-    printk("\nORIGIN OS\n");
-    printk_color("Status: ", ORIGIN_COLOR_GREEN);
-    printk("READY\n");
-    printk("Kernel initialized successfully.\n");
-    printk_color("System ready.\n", ORIGIN_COLOR_GREEN);
-
-    /* Print the imported memory map for early debugging. */
+    /* Print the imported memory map (INFO totals, DEBUG per descriptor). */
     origin_test_dump_memory_map(BootInfo);
-
-    /* Report successful initialization through the serial port. */
-    serial_write("ORIGIN OS: READY to launch\n");
 
     /*
      * Hardware interrupts.
@@ -160,18 +198,30 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
                                    BootInfo->fb_height);
 
         if (!keyboard_ok)
-            serial_write("[PS2] keyboard did not respond\n");
+            KLOG_WARN(KBD, "keyboard did not respond");
 
         ps2_start(keyboard_ok, mouse_ok);
     }
     else
     {
-        serial_write("[PS2] no i8042 controller found\n");
+        KLOG_WARN(PS2, "no i8042 controller found");
     }
+
+    /* Report the kernel initialization status. */
+    printk("\nORIGIN OS\n");
+    printk_color("Status: ", ORIGIN_COLOR_GREEN);
+    printk("READY\n");
+    printk("Kernel initialized successfully.\n");
+    printk_color("System ready.\n", ORIGIN_COLOR_GREEN);
+
+    KLOG_INFO(BOOT, "ORIGIN OS: READY to launch");
+
+    /* Paint everything logged so far before interrupts start. */
+    console_flush();
 
     /*
      * Every console write above has finished, so it is now safe to
-     * let interrupt handlers print. Interrupts stay off until here.
+     * let interrupt handlers log. Interrupts stay off until here.
      */
     __asm__ volatile ("sti");
 
@@ -183,7 +233,12 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     {
         __asm__ volatile ("hlt");
 
-        /* Apply queued mouse-wheel and keyboard scroll requests. */
+        /*
+         * Interrupt handlers only queue log lines; write them out first,
+         * then apply queued mouse-wheel and keyboard scroll requests and
+         * repaint the console.
+         */
+        origin_log_flush();
         console_service();
     }
 }
