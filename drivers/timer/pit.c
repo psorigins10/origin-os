@@ -17,14 +17,8 @@
 
 #include "origin/arch/x86_64/idt/irq.h"
 #include "origin/arch/x86_64/port_io.h"
-#include "origin/drivers/serial/serial.h"
 #include "origin/drivers/timer/pit.h"
-#include "origin/lib/fmt.h"
-
-/* Print "[PIT] uptime Ns" to the serial port once per second. */
-#ifndef ORIGIN_PIT_HEARTBEAT
-#define ORIGIN_PIT_HEARTBEAT 1
-#endif
+#include "origin/log/log.h"
 
 #define PIT_CHANNEL0_DATA   0x40
 #define PIT_COMMAND         0x43
@@ -44,16 +38,9 @@ static void pit_irq(void)
 {
     tick_count = tick_count + 1U;
 
-#if ORIGIN_PIT_HEARTBEAT
+    /* One DEBUG line per second on the PIT channel (queued, IRQ-safe). */
     if ((tick_count % tick_hz) == 0)
-    {
-        char digits[21];
-
-        serial_write("[PIT] uptime ");
-        serial_write(origin_fmt_u64(digits, tick_count / tick_hz));
-        serial_write("s\n");
-    }
-#endif
+        KLOG_DEBUG(PIT, "uptime %lus", (unsigned long)(tick_count / tick_hz));
 }
 
 void pit_init(uint32_t hz)
@@ -72,6 +59,9 @@ void pit_init(uint32_t hz)
     outb(PIT_COMMAND, PIT_CMD_CHANNEL0_SQUARE);
     outb(PIT_CHANNEL0_DATA, (uint8_t)(divisor & 0xFFU));
     outb(PIT_CHANNEL0_DATA, (uint8_t)((divisor >> 8) & 0xFFU));
+
+    KLOG_INFO(PIT, "timer started at %u Hz (divisor %u)",
+              (unsigned)hz, (unsigned)divisor);
 
     irq_register((uint8_t)PIT_IRQ_LINE, pit_irq);
 }
