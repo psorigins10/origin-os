@@ -28,7 +28,9 @@ typedef enum
     ORIGIN_COLOR_GREEN,
     ORIGIN_COLOR_BLUE,
     ORIGIN_COLOR_YELLOW,
-    ORIGIN_COLOR_BLACK
+    ORIGIN_COLOR_BLACK,
+    ORIGIN_COLOR_CYAN,
+    ORIGIN_COLOR_GRAY
 } origin_color_t;
 
 /*
@@ -61,6 +63,12 @@ static inline uint32_t framebuffer_color_value(origin_color_t color)
 
         case ORIGIN_COLOR_BLACK:
             return 0x00000000;
+
+        case ORIGIN_COLOR_CYAN:
+            return 0x0000E0E0;
+
+        case ORIGIN_COLOR_GRAY:
+            return 0x00A0A0A0;
 
         default:
             return 0x00FFFFFF;
