@@ -19,13 +19,15 @@
 #include "origin/console/console.h"
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/ps2.h"
-#include "origin/drivers/serial/serial.h"
+#include "origin/log/log.h"
 #include "origin/printk/printk.h"
 
-/* Echo typed characters to the serial port and the screen. */
-#ifndef ORIGIN_KEYBOARD_ECHO
-#define ORIGIN_KEYBOARD_ECHO 1
-#endif
+/*
+ * Keyboard logging is controlled by the KBD log channel (CMake log
+ * presets): decoded key presses are DEBUG and raw scancode bytes are
+ * TRACE. Typing echo is separate: it is a feature, not a log, and is
+ * controlled by ORIGIN_KEYBOARD_ECHO (CMake option of the same name).
+ */
 
 #define KBD_BUFFER_SIZE     128U
 #define KBD_CMD_ENABLE_SCAN 0xF4
@@ -118,15 +120,44 @@ bool keyboard_init(void)
            response == KBD_RESPONSE_ACK;
 }
 
+/* Human-readable name of a decoded key for log lines. */
+static const char *key_label(char character, char scratch[4])
+{
+    switch (character)
+    {
+    case '\n': return "Enter";
+    case '\b': return "Backspace";
+    case '\t': return "Tab";
+    case ' ':  return "Space";
+    case 0x1B: return "Esc";
+    default:   break;
+    }
+
+    if (character >= ' ' && character <= '~')
+    {
+        scratch[0] = character;
+        scratch[1] = '\0';
+    }
+    else
+    {
+        /* Control characters from Ctrl+letter print as ^A, ^B, ... */
+        scratch[0] = '^';
+        scratch[1] = (char)(character + '@');
+        scratch[2] = '\0';
+    }
+
+    return scratch;
+}
+
 static void echo(char character)
 {
 #if ORIGIN_KEYBOARD_ECHO
     char text[2];
 
-    serial_write_char(character);
-
-    /* The framebuffer console has no backspace, tab or escape. */
-    if (character == '\n' || (character >= ' ' && character <= '~'))
+    /* The console handles Enter, Backspace and Tab; other control
+     * characters (Esc, Ctrl+letter) have no glyph and are not echoed. */
+    if (character == '\n' || character == '\b' || character == '\t' ||
+        (character >= ' ' && character <= '~'))
     {
         text[0] = character;
         text[1] = '\0';
@@ -139,6 +170,8 @@ static void echo(char character)
 
 void keyboard_handle_byte(uint8_t byte)
 {
+    KLOG_TRACE(KBD, "scancode byte 0x%02x", (unsigned)byte);
+
     /* Pause/Break sends E1 followed by five more bytes. */
     if (pause_bytes_to_skip != 0)
     {
@@ -175,20 +208,28 @@ void keyboard_handle_byte(uint8_t byte)
     case 0x36:
         /* E0 2A / E0 36 are fake shifts from Print Screen; skip them. */
         if (!extended)
+        {
             shift_down = !released;
+            KLOG_TRACE(KBD, "shift %s", released ? "released" : "pressed");
+        }
         return;
 
     case 0x1D:
         ctrl_down = !released;
+        KLOG_TRACE(KBD, "ctrl %s", released ? "released" : "pressed");
         return;
 
     case 0x38:
         alt_down = !released;
+        KLOG_TRACE(KBD, "alt %s", released ? "released" : "pressed");
         return;
 
     case 0x3A:
         if (!released && !extended)
+        {
             caps_lock = !caps_lock;
+            KLOG_DEBUG(KBD, "caps lock %s", caps_lock ? "on" : "off");
+        }
         return;
 
     default:
@@ -204,18 +245,22 @@ void keyboard_handle_byte(uint8_t byte)
         switch (code)
         {
         case 0x49: /* Page Up */
+            KLOG_DEBUG(KBD, "Page Up: scroll console back");
             console_scroll((int32_t)console_page_lines());
             break;
 
         case 0x51: /* Page Down */
+            KLOG_DEBUG(KBD, "Page Down: scroll console forward");
             console_scroll(-(int32_t)console_page_lines());
             break;
 
         case 0x47: /* Home: oldest retained output */
+            KLOG_DEBUG(KBD, "Home: jump to oldest output");
             console_scroll(1000000);
             break;
 
         case 0x4F: /* End: return to live output */
+            KLOG_DEBUG(KBD, "End: jump to live output");
             console_scroll_to_bottom();
             break;
 
@@ -246,6 +291,15 @@ void keyboard_handle_byte(uint8_t byte)
     (void)alt_down;
 
     buffer_push(character);
+
+    {
+        char scratch[4];
+
+        KLOG_DEBUG(KBD, "key %s (scancode 0x%02x%s%s)",
+                   key_label(character, scratch), (unsigned)code,
+                   shift_down ? " +shift" : "",
+                   ctrl_down ? " +ctrl" : "");
+    }
 
     /* Interactive typing returns the terminal to its live output. */
     console_scroll_to_bottom();
