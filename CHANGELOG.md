@@ -6,6 +6,38 @@ promise.
 
 ## Unreleased
 
+### Added
+
+- Build-time kernel log presets (`cmake --preset memory`, `input`, `mouse`,
+  `interrupts`, `video`, `drivers`, `full`, ...) with per-preset sink
+  selection: QEMU window (`screen`), host terminal (`serial`) or `both`.
+  See `docs/development/logging.md`.
+- `KLOG_ERROR/WARN/INFO/DEBUG/TRACE` channel-based logging that compiles
+  away when disabled, an IRQ-safe log queue, a freestanding `printf`
+  formatter, and `printkf()` / `printkf_color()`.
+- QEMU launcher options `--serial stdio|file|none` and `--headless`.
+
+### Fixed
+
+- Mouse scroll wheel direction was inverted: PS/2 reports wheel-up as a
+  negative Z value, which the driver treated as positive.
+- Early boot output was erased by a late `console_clear()`; the console is
+  now cleared once, before any logging.
+- Console redrew the entire framebuffer on every new line once the screen
+  was full, making large dumps take tens of seconds. Rendering is now lazy
+  and the framebuffer cell/clear paths write whole scanlines.
+- Console now handles `\b`, `\t` and `\r`; typing echo supports Backspace.
+- Fatal exception and boot-error messages are always written to both screen
+  and serial and are flushed before halting.
+- Logging from interrupt handlers no longer performs serial/framebuffer
+  I/O in interrupt context, so it cannot delay or drop keyboard/mouse bytes.
+
+### Changed
+
+- Hard-coded debug switches (`ORIGIN_MOUSE_REPORT_*`, `ORIGIN_PIT_HEARTBEAT`,
+  the unconditional memory-map dump) are now log channels. The memory-map
+  dump prints one line per descriptor instead of seven.
+
 ### Build system
 
 - Migrated the project build from GNU Make to CMake with Ninja as the default
