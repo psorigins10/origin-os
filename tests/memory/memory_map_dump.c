@@ -16,9 +16,14 @@
 /*
  * Kernel memory-map diagnostic utility.
  *
- * Displays the UEFI memory descriptors supplied through ORIGIN_BOOT_INFO,
- * including their memory types, physical ranges, page counts, sizes,
- * and attributes.
+ * Displays the UEFI memory descriptors supplied through ORIGIN_BOOT_INFO.
+ * Output is produced through the MM log channel, so it is selected at
+ * build time by the CMake log preset instead of by editing the code:
+ *
+ *   INFO  - header and per-type totals
+ *   DEBUG - one line per descriptor (type, range, pages, size, attributes)
+ *
+ * With the channel or level disabled the whole function compiles away.
  */
 
 #include <stdint.h>
@@ -26,118 +31,57 @@
 #include <limits.h>
 
 #include <origin/boot/boot_info.h>
+#include <origin/lib/format.h>
+#include <origin/log/log.h>
 #include <origin/mm/memory_map.h>
-#include <origin/printk/printk.h>
+#include <origin/tests/memory/memory_map_dump.h>
 
-#define MM_BUFFER_SIZE 32
+#if ORIGIN_LOG_ENABLED(MM, ORIGIN_LOG_INFO)
 
-/*
- * Print an unsigned 64-bit integer in decimal notation.
- *
- * Conversion is performed using a fixed-size stack buffer without
- * requiring dynamic allocation or a formatted-output implementation.
- */
-static void print_u64(uint64_t value)
-{
-    char buffer[MM_BUFFER_SIZE];
-    size_t i = sizeof(buffer);
-
-    buffer[--i] = '\0';
-
-    do
-    {
-        buffer[--i] = (char)('0' + (value % 10));
-        value /= 10;
-    }
-    while (value != 0 && i > 0);
-
-    printk(&buffer[i]);
-}
-
-/*
- * Print an unsigned 64-bit integer as a fixed-width hexadecimal value.
- *
- * The output contains the 0x prefix followed by exactly 16 uppercase
- * hexadecimal digits.
- */
-static void print_hex64(uint64_t value)
-{
-    static const char digits[] = "0123456789ABCDEF";
-    char buffer[19];
-
-    buffer[0] = '0';
-    buffer[1] = 'x';
-
-    for (size_t i = 0; i < 16; ++i)
-    {
-        unsigned int shift = (unsigned int)((15 - i) * 4);
-
-        buffer[i + 2] = digits[(value >> shift) & 0xF];
-    }
-
-    buffer[18] = '\0';
-
-    printk(buffer);
-}
+#define MM_TYPE_COUNT 16U
 
 /*
  * Translate a UEFI memory type identifier into its descriptive name.
- *
  * Unknown or unsupported identifiers receive a generic fallback name.
  */
 static const char *memory_type_name(uint32_t type)
 {
-    switch (type)
-    {
-        case 0:
-            return "EfiReservedMemoryType";
+    static const char *const names[MM_TYPE_COUNT - 1U] = {
+        "EfiReservedMemoryType",
+        "EfiLoaderCode",
+        "EfiLoaderData",
+        "EfiBootServicesCode",
+        "EfiBootServicesData",
+        "EfiRuntimeServicesCode",
+        "EfiRuntimeServicesData",
+        "EfiConventionalMemory",
+        "EfiUnusableMemory",
+        "EfiACPIReclaimMemory",
+        "EfiACPIMemoryNVS",
+        "EfiMemoryMappedIO",
+        "EfiMemoryMappedIOPortSpace",
+        "EfiPalCode",
+        "EfiPersistentMemory",
+    };
 
-        case 1:
-            return "EfiLoaderCode";
-
-        case 2:
-            return "EfiLoaderData";
-
-        case 3:
-            return "EfiBootServicesCode";
-
-        case 4:
-            return "EfiBootServicesData";
-
-        case 5:
-            return "EfiRuntimeServicesCode";
-
-        case 6:
-            return "EfiRuntimeServicesData";
-
-        case 7:
-            return "EfiConventionalMemory";
-
-        case 8:
-            return "EfiUnusableMemory";
-
-        case 9:
-            return "EfiACPIReclaimMemory";
-
-        case 10:
-            return "EfiACPIMemoryNVS";
-
-        case 11:
-            return "EfiMemoryMappedIO";
-
-        case 12:
-            return "EfiMemoryMappedIOPortSpace";
-
-        case 13:
-            return "EfiPalCode";
-
-        case 14:
-            return "EfiPersistentMemory";
-
-        default:
-            return "UnknownMemoryType";
-    }
+    return type < MM_TYPE_COUNT - 1U ? names[type] : "UnknownMemoryType";
 }
+
+/* Format a byte count as "N GiB", "N MiB" or "N KiB". */
+static void format_size(char *buffer, size_t capacity, uint64_t bytes)
+{
+    if (bytes >= (1ULL << 30))
+        origin_snprintf(buffer, capacity, "%lu GiB",
+                        (unsigned long)(bytes >> 30));
+    else if (bytes >= (1ULL << 20))
+        origin_snprintf(buffer, capacity, "%lu MiB",
+                        (unsigned long)(bytes >> 20));
+    else
+        origin_snprintf(buffer, capacity, "%lu KiB",
+                        (unsigned long)(bytes >> 10));
+}
+
+#endif /* ORIGIN_LOG_ENABLED(MM, ORIGIN_LOG_INFO) */
 
 /*
  * Dump the UEFI memory map provided by the bootloader.
@@ -148,13 +92,12 @@ static const char *memory_type_name(uint32_t type)
  *
  * Invalid map metadata is rejected before descriptor traversal.
  */
-void origin_test_dump_memory_map(
-    const ORIGIN_BOOT_INFO *boot_info
-)
+void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
 {
+#if ORIGIN_LOG_ENABLED(MM, ORIGIN_LOG_INFO)
     if (boot_info == NULL)
     {
-        printk("[MM-TEST] ERROR: Boot info is NULL\n");
+        KLOG_ERROR(MM, "memory map dump: boot info is NULL");
         return;
     }
 
@@ -169,37 +112,27 @@ void origin_test_dump_memory_map(
         boot_info->memory_map_size %
             boot_info->memory_descriptor_size != 0)
     {
-        printk("[MM-TEST] ERROR: Invalid memory map\n");
+        KLOG_ERROR(MM, "memory map dump: invalid memory map");
         return;
     }
 
     const uint8_t *map =
         (const uint8_t *)(uintptr_t)boot_info->memory_map;
 
-    const uint64_t stride =
-        boot_info->memory_descriptor_size;
-
-    const uint64_t count =
-        boot_info->memory_map_size / stride;
+    const uint64_t stride = boot_info->memory_descriptor_size;
+    const uint64_t count = boot_info->memory_map_size / stride;
 
     uint64_t total_pages = 0;
     uint64_t total_bytes = 0;
+    uint64_t type_pages[MM_TYPE_COUNT] = {0};
+    uint64_t type_regions[MM_TYPE_COUNT] = {0};
+    char size_text[24];
 
-    printk("\n========================================\n");
-    printk("       ORIGIN OS MEMORY MAP DUMP        \n");
-    printk("========================================\n");
-
-    printk("[MM-TEST] Map size: ");
-    print_u64(boot_info->memory_map_size);
-    printk(" bytes\n");
-
-    printk("[MM-TEST] Descriptor size: ");
-    print_u64(stride);
-    printk(" bytes\n");
-
-    printk("[MM-TEST] Descriptor count: ");
-    print_u64(count);
-    printk("\n");
+    KLOG_INFO(MM, "---- UEFI memory map: %lu descriptors, "
+                  "%lu bytes, stride %lu ----",
+              (unsigned long)count,
+              (unsigned long)boot_info->memory_map_size,
+              (unsigned long)stride);
 
     for (uint64_t i = 0; i < count; ++i)
     {
@@ -208,38 +141,25 @@ void origin_test_dump_memory_map(
                 (map + i * stride);
 
         /* Reject descriptors whose page count cannot be converted to bytes. */
-        if (desc->number_of_pages >
-            UINT64_MAX / ORIGIN_PAGE_SIZE)
+        if (desc->number_of_pages > UINT64_MAX / ORIGIN_PAGE_SIZE)
         {
-            printk("[MM-TEST] Invalid descriptor size; skipping\n");
+            KLOG_WARN(MM, "descriptor #%lu has an invalid page count; "
+                          "skipped", (unsigned long)i);
             continue;
         }
 
-        uint64_t size =
-            desc->number_of_pages * ORIGIN_PAGE_SIZE;
+        uint64_t size = desc->number_of_pages * ORIGIN_PAGE_SIZE;
+        uint32_t bucket =
+            desc->type < MM_TYPE_COUNT ? desc->type : MM_TYPE_COUNT - 1U;
 
-        printk("\n[MM-TEST] Descriptor #");
-        print_u64(i);
+        format_size(size_text, sizeof(size_text), size);
 
-        printk("\n  Type:       ");
-        printk(memory_type_name(desc->type));
-
-        printk(" (");
-        print_u64(desc->type);
-
-        printk(")\n  Physical:   ");
-        print_hex64(desc->physical_start);
-
-        printk("\n  Pages:      ");
-        print_u64(desc->number_of_pages);
-
-        printk("\n  Size:       ");
-        print_u64(size);
-
-        printk(" bytes\n  Attributes: ");
-        print_hex64(desc->attribute);
-
-        printk("\n");
+        KLOG_DEBUG(MM, "#%-3lu %-26s phys=0x%012lx pages=%-7lu %-8s "
+                       "attr=0x%lx",
+                   (unsigned long)i, memory_type_name(desc->type),
+                   (unsigned long)desc->physical_start,
+                   (unsigned long)desc->number_of_pages, size_text,
+                   (unsigned long)desc->attribute);
 
         /*
          * Prevent aggregate statistics from wrapping around when
@@ -250,16 +170,30 @@ void origin_test_dump_memory_map(
         {
             total_pages += desc->number_of_pages;
             total_bytes += size;
+            type_pages[bucket] += desc->number_of_pages;
+            type_regions[bucket] += 1U;
         }
     }
 
-    printk("\n========================================\n");
+    for (uint32_t type = 0; type < MM_TYPE_COUNT; ++type)
+    {
+        if (type_regions[type] == 0)
+            continue;
 
-    printk("[MM-TEST] Total descriptor pages: ");
-    print_u64(total_pages);
+        format_size(size_text, sizeof(size_text),
+                    type_pages[type] * ORIGIN_PAGE_SIZE);
 
-    printk("\n[MM-TEST] Total described bytes: ");
-    print_u64(total_bytes);
+        KLOG_INFO(MM, "  %-26s %4lu region(s) %9lu pages  %s",
+                  memory_type_name(type),
+                  (unsigned long)type_regions[type],
+                  (unsigned long)type_pages[type], size_text);
+    }
 
-    printk("\n========================================\n\n");
+    format_size(size_text, sizeof(size_text), total_bytes);
+
+    KLOG_INFO(MM, "---- total described: %lu pages (%s) ----",
+              (unsigned long)total_pages, size_text);
+#else
+    (void)boot_info;
+#endif
 }
