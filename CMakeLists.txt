@@ -94,6 +94,12 @@ set(ORIGIN_KERNEL_OUTPUT "${ORIGIN_ARTIFACT_DIR}/kernel/kernel.elf")
 set(ORIGIN_ESP_IMAGE "${CMAKE_BINARY_DIR}/esp/esp.img")
 
 # ---------------------------------------------------------------------------
+# Kernel log presets (which debug logs are built in, and where they appear)
+# ---------------------------------------------------------------------------
+
+include("${CMAKE_SOURCE_DIR}/cmake/LogPresets.cmake")
+
+# ---------------------------------------------------------------------------
 # UEFI bootloader (MinGW-w64 PE/COFF)
 # ---------------------------------------------------------------------------
 
@@ -150,9 +156,11 @@ set(ORIGIN_KERNEL_C_SOURCES
     kernel/video/framebuffer.c
     kernel/console/console.c
     kernel/printk/printk.c
+    kernel/log/log.c
     kernel/panic/panic.c
     kernel/panic/format.c
     kernel/lib/string.c
+    kernel/lib/format.c
     mm/memory_map.c
     mm/phys.c
     mm/page.c
@@ -199,7 +207,8 @@ set_source_files_properties(${ORIGIN_KERNEL_ASM_OBJECTS} PROPERTIES
 
 target_include_directories(origin_kernel PRIVATE
     "${CMAKE_SOURCE_DIR}/include"
-    "${CMAKE_SOURCE_DIR}/kernel/include")
+    "${CMAKE_SOURCE_DIR}/kernel/include"
+    "${ORIGIN_LOG_GENERATED_DIR}")
 
 target_compile_options(origin_kernel PRIVATE
     -g
@@ -311,15 +320,21 @@ add_custom_target(run
     COMMAND "${CMAKE_COMMAND}" -E env ${_origin_runtime_env}
         "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/origin.py" run
         --esp-image "${ORIGIN_ESP_IMAGE}"
+        --serial "${ORIGIN_QEMU_SERIAL_MODE}"
+        --serial-file "${ORIGIN_QEMU_SERIAL_FILE}"
+        ${ORIGIN_QEMU_EXTRA_ARGS}
     DEPENDS esp
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     USES_TERMINAL
-    COMMENT "Launching ORIGIN OS in QEMU")
+    COMMENT "Launching ORIGIN OS in QEMU (log preset: ${ORIGIN_LOG_PRESET_TEXT}, sinks: ${ORIGIN_LOG_SINKS_TEXT})")
 
 add_custom_target(debug
     COMMAND "${CMAKE_COMMAND}" -E env ${_origin_runtime_env}
         "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/origin.py" debug
         --esp-image "${ORIGIN_ESP_IMAGE}"
+        --serial "${ORIGIN_QEMU_SERIAL_MODE}"
+        --serial-file "${ORIGIN_QEMU_SERIAL_FILE}"
+        ${ORIGIN_QEMU_EXTRA_ARGS}
     DEPENDS esp
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     USES_TERMINAL
@@ -348,6 +363,10 @@ add_custom_target(help-origin
     COMMAND "${CMAKE_COMMAND}" -E echo "  efi-test-deploy Install TEST.EFI into the generated ESP image"
     COMMAND "${CMAKE_COMMAND}" -E echo "  efi-test-run    Launch QEMU with TEST.EFI installed"
     COMMAND "${CMAKE_COMMAND}" -E echo "  clean           Remove generated build artifacts"
+    COMMAND "${CMAKE_COMMAND}" -E echo ""
+    COMMAND "${CMAKE_COMMAND}" -E echo "Kernel log presets (cmake --preset <name>[-screen|-serial]):"
+    COMMAND "${CMAKE_COMMAND}" -E echo "  ${_ORIGIN_LOG_PRESET_HELP}"
+    COMMAND "${CMAKE_COMMAND}" -E echo "  Active: ${ORIGIN_LOG_PRESET_TEXT}, sinks=${ORIGIN_LOG_SINKS_TEXT}, level=${ORIGIN_LOG_LEVEL_TEXT}"
     VERBATIM)
 
 message(STATUS "ORIGIN OS build configuration")
@@ -356,3 +375,4 @@ message(STATUS "  Kernel compiler: ${CMAKE_C_COMPILER}")
 message(STATUS "  UEFI compiler:   ${ORIGIN_BOOT_CC_PATH}")
 message(STATUS "  NASM:            ${ORIGIN_NASM_PATH}")
 message(STATUS "  Build outputs:   ${ORIGIN_ARTIFACT_DIR}")
+message(STATUS "  Log preset:      ${ORIGIN_LOG_PRESET_TEXT} (sinks: ${ORIGIN_LOG_SINKS_TEXT})")
