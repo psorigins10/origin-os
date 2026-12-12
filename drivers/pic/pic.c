@@ -18,6 +18,7 @@
 
 #include "origin/arch/x86_64/port_io.h"
 #include "origin/drivers/pic/pic.h"
+#include "origin/log/log.h"
 
 #define PIC1_COMMAND 0x20
 #define PIC1_DATA    0x21
@@ -71,6 +72,11 @@ void pic_remap(void)
     /* Mask everything until drivers register their handlers. */
     outb(PIC1_DATA, 0xFF);
     outb(PIC2_DATA, 0xFF);
+
+    KLOG_DEBUG(IRQ, "PIC remapped: IRQ 0-7 -> vectors %u-%u, "
+                    "IRQ 8-15 -> vectors %u-%u, all lines masked",
+               ORIGIN_PIC_VECTOR_BASE, ORIGIN_PIC_VECTOR_BASE + 7U,
+               ORIGIN_PIC_VECTOR_BASE + 8U, ORIGIN_PIC_VECTOR_BASE + 15U);
 }
 
 void pic_mask(uint8_t irq)
