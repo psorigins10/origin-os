@@ -43,3 +43,4 @@ a **proposal/research direction**.
 ## Development
 
 - [Cross-platform build setup](development/cross-platform-build.md) — Linux, native Windows, WSL2, ESP image creation, and QEMU configuration.
+- [Kernel logging and build presets](development/logging.md) — choose which debug logs are built in and whether they show in QEMU, the terminal, or both.
