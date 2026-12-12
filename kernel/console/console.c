@@ -32,6 +32,7 @@
 #define CONSOLE_HISTORY_LINES   2048U
 #define CONSOLE_HEADING_MAX      64U
 #define CONSOLE_SCROLL_LIMIT     1000000
+#define CONSOLE_TAB_WIDTH        4U
 
 #define CELL_UNKNOWN             0xFFU
 
@@ -56,6 +57,15 @@ static uint32_t cursor_line;
 /* following=true means the viewport tracks the newest output. */
 static bool following = true;
 static uint32_t view_top;
+
+/*
+ * Rendering is lazy while following the live output. Appending text
+ * never repaints the whole screen per line: once the log needs to scroll,
+ * the framebuffer is marked stale and repainted in one pass, either after
+ * a full screen of new lines, from console_flush(), or from the idle loop.
+ */
+static bool stale;
+static uint32_t lines_since_paint;
 
 /* IRQ handlers only enqueue scroll requests; console_service renders them. */
 static volatile int32_t pending_scroll;
@@ -240,6 +250,9 @@ static void redraw_screen(void)
     }
 
     draw_heading(top);
+
+    stale = false;
+    lines_since_paint = 0;
 }
 
 static void new_line(void)
@@ -254,7 +267,13 @@ static void new_line(void)
     if (following)
     {
         if (cursor_line >= console_rows)
-            redraw_screen();
+        {
+            /* The viewport must scroll; defer the repaint (see above). */
+            stale = true;
+
+            if (++lines_since_paint >= console_rows)
+                redraw_screen();
+        }
     }
     else if (view_top < oldest_line())
     {
@@ -263,31 +282,49 @@ static void new_line(void)
     }
 }
 
+/* Stores one cell on the cursor line and paints it when it is visible. */
+static void write_cell(uint32_t column, char character, origin_color_t color)
+{
+    if (column >= console_columns)
+        return;
+
+    console_cell_t *cell =
+        &history[cursor_line % CONSOLE_HISTORY_LINES][column];
+
+    cell->character = character;
+    cell->color = (uint8_t)color;
+
+    /* A stale screen is repainted from history later; skip the draw. */
+    if (following && !stale)
+    {
+        uint32_t row = cursor_line - follow_top();
+        if (row < console_rows)
+        {
+            draw_cell(row, column, cell);
+            shown[row][column] = *cell;
+        }
+    }
+}
+
 static void put_cell(char character, origin_color_t color)
 {
     if (cursor_x >= console_columns)
         return;
 
-    console_cell_t *cell =
-        &history[cursor_line % CONSOLE_HISTORY_LINES][cursor_x];
-
-    cell->character = character;
-    cell->color = (uint8_t)color;
-
-    if (following)
-    {
-        uint32_t row = cursor_line - follow_top();
-        if (row < console_rows)
-        {
-            draw_cell(row, cursor_x, cell);
-            shown[row][cursor_x] = *cell;
-        }
-    }
-
+    write_cell(cursor_x, character, color);
     ++cursor_x;
 
     if (cursor_x >= console_columns)
         new_line();
+}
+
+static void backspace(void)
+{
+    if (cursor_x == 0)
+        return;
+
+    --cursor_x;
+    write_cell(cursor_x, ' ', ORIGIN_COLOR_WHITE);
 }
 
 void console_init(ORIGIN_BOOT_INFO *boot_info)
@@ -315,6 +352,8 @@ void console_init(ORIGIN_BOOT_INFO *boot_info)
     pending_scroll = 0;
     pending_bottom = false;
     heading.valid = false;
+    stale = false;
+    lines_since_paint = 0;
 
     clear_line(0);
 
@@ -339,10 +378,32 @@ void console_writeLine(const char *string, origin_color_t color)
 
     while (*string != '\0')
     {
-        if (*string == '\n')
+        switch (*string)
+        {
+        case '\n':
             new_line();
-        else
-            put_cell(*string, color);
+            break;
+
+        case '\r':
+            cursor_x = 0;
+            break;
+
+        case '\b':
+            backspace();
+            break;
+
+        case '\t':
+            do
+                put_cell(' ', color);
+            while ((cursor_x % CONSOLE_TAB_WIDTH) != 0);
+            break;
+
+        default:
+            /* Other control characters have no glyph; drop them. */
+            if ((unsigned char)*string >= ' ')
+                put_cell(*string, color);
+            break;
+        }
 
         ++string;
     }
@@ -401,6 +462,8 @@ void console_clear(void)
     pending_scroll = 0;
     pending_bottom = false;
     heading.valid = false;
+    stale = false;
+    lines_since_paint = 0;
 
     clear_line(0);
 
@@ -437,6 +500,15 @@ void console_scroll_to_bottom(void)
     interrupts_restore(flags);
 }
 
+void console_get_size(uint32_t *columns, uint32_t *rows)
+{
+    if (columns != 0)
+        *columns = console_columns;
+
+    if (rows != 0)
+        *rows = console_rows;
+}
+
 uint32_t console_page_lines(void)
 {
     return console_rows > 1U ? console_rows - 1U : 1U;
@@ -463,8 +535,21 @@ static void apply_scroll(int32_t delta)
         view_top = (uint32_t)target;
     }
 
-    if (current_top() != before)
+    if (current_top() != before || stale)
         redraw_screen();
+}
+
+void console_flush(void)
+{
+    if (console_rows == 0)
+        return;
+
+    uint64_t flags = interrupts_save();
+
+    if (stale && following)
+        redraw_screen();
+
+    interrupts_restore(flags);
 }
 
 void console_service(void)
@@ -488,6 +573,10 @@ void console_service(void)
         following = true;
         redraw_screen();
     }
+
+    /* Paint any output that arrived since the last repaint. */
+    if (stale && following)
+        redraw_screen();
 
     interrupts_restore(flags);
 }
