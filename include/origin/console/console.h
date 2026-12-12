@@ -28,6 +28,8 @@ void console_init(ORIGIN_BOOT_INFO *boot_info);
  * Writes text using the fixed-size terminal font.
  *
  * Newline characters advance the console cursor to the next line.
+ * '\r' returns to column 0, '\b' erases the previous character on the
+ * line, and '\t' advances to the next 4-column tab stop.
  *
  * @param string Null-terminated text to display.
  * @param color  Foreground color used for the text.
@@ -69,8 +71,19 @@ void console_scroll(int32_t lines);
 /* Queue a request to return to the live bottom of the console. */
 void console_scroll_to_bottom(void);
 
+/* Reports the console grid size in character cells (0 before init). */
+void console_get_size(uint32_t *columns, uint32_t *rows);
+
 /* Number of lines in a page-sized scroll, with a minimum of one. */
 uint32_t console_page_lines(void);
+
+/*
+ * Paint any text that is still waiting on screen. Output is rendered
+ * lazily while the log scrolls, so call this after a burst of messages
+ * when the screen must be up to date (before halting, or from a fatal
+ * error path). The idle loop does it automatically via console_service().
+ */
+void console_flush(void);
 
 /*
  * Apply queued scrolling and redraw the viewport. Call from the kernel
