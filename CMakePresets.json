@@ -7,13 +7,406 @@
   },
   "configurePresets": [
     {
-      "name": "default",
-      "displayName": "ORIGIN OS (Ninja, Debug)",
-      "description": "Configure the UEFI bootloader and x86-64 ELF kernel with Ninja.",
+      "name": "base",
+      "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ORIGIN_LOG_PRESET": "default",
+        "ORIGIN_LOG_SINKS": "both",
+        "ORIGIN_LOG_CHANNELS": "",
+        "ORIGIN_LOG_LEVEL": ""
+      }
+    },
+    {
+      "name": "quiet",
+      "displayName": "Logs: quiet -> QEMU window + terminal",
+      "description": "No debug logs (banner and errors only). Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "quiet",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "quiet-screen",
+      "displayName": "Logs: quiet -> QEMU window only",
+      "description": "No debug logs (banner and errors only). Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "quiet",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "quiet-serial",
+      "displayName": "Logs: quiet -> terminal only",
+      "description": "No debug logs (banner and errors only). Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "quiet",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "default",
+      "displayName": "ORIGIN OS (Ninja, Debug) - default logs",
+      "description": "Configure the UEFI bootloader and x86-64 ELF kernel with Ninja. Everyday logs on QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "default",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "default-screen",
+      "displayName": "Logs: default -> QEMU window only",
+      "description": "Everyday: init summary, key/mouse events. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "default",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "default-serial",
+      "displayName": "Logs: default -> terminal only",
+      "description": "Everyday: init summary, key/mouse events. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "default",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "boot",
+      "displayName": "Logs: boot -> QEMU window + terminal",
+      "description": "Whole boot sequence, every subsystem. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "boot",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "boot-screen",
+      "displayName": "Logs: boot -> QEMU window only",
+      "description": "Whole boot sequence, every subsystem. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "boot",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "boot-serial",
+      "displayName": "Logs: boot -> terminal only",
+      "description": "Whole boot sequence, every subsystem. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "boot",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "memory",
+      "displayName": "Logs: memory -> QEMU window + terminal",
+      "description": "UEFI memory map, one line per descriptor. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "memory",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "memory-screen",
+      "displayName": "Logs: memory -> QEMU window only",
+      "description": "UEFI memory map, one line per descriptor. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "memory",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "memory-serial",
+      "displayName": "Logs: memory -> terminal only",
+      "description": "UEFI memory map, one line per descriptor. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "memory",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "cpu",
+      "displayName": "Logs: cpu -> QEMU window + terminal",
+      "description": "GDT / TSS / IDT setup. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "cpu",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "cpu-screen",
+      "displayName": "Logs: cpu -> QEMU window only",
+      "description": "GDT / TSS / IDT setup. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "cpu",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "cpu-serial",
+      "displayName": "Logs: cpu -> terminal only",
+      "description": "GDT / TSS / IDT setup. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "cpu",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "interrupts",
+      "displayName": "Logs: interrupts -> QEMU window + terminal",
+      "description": "PIC remap, IRQ registration, PIT uptime. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "interrupts",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "interrupts-screen",
+      "displayName": "Logs: interrupts -> QEMU window only",
+      "description": "PIC remap, IRQ registration, PIT uptime. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "interrupts",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "interrupts-serial",
+      "displayName": "Logs: interrupts -> terminal only",
+      "description": "PIC remap, IRQ registration, PIT uptime. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "interrupts",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "input",
+      "displayName": "Logs: input -> QEMU window + terminal",
+      "description": "Keyboard + mouse events (keys, buttons, wheel). Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "input",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "input-screen",
+      "displayName": "Logs: input -> QEMU window only",
+      "description": "Keyboard + mouse events (keys, buttons, wheel). Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "input",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "input-serial",
+      "displayName": "Logs: input -> terminal only",
+      "description": "Keyboard + mouse events (keys, buttons, wheel). Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "input",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "keyboard",
+      "displayName": "Logs: keyboard -> QEMU window + terminal",
+      "description": "Keyboard only, down to raw scancodes. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "keyboard",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "keyboard-screen",
+      "displayName": "Logs: keyboard -> QEMU window only",
+      "description": "Keyboard only, down to raw scancodes. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "keyboard",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "keyboard-serial",
+      "displayName": "Logs: keyboard -> terminal only",
+      "description": "Keyboard only, down to raw scancodes. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "keyboard",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "mouse",
+      "displayName": "Logs: mouse -> QEMU window + terminal",
+      "description": "Mouse only, down to raw packets and motion. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "mouse",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "mouse-screen",
+      "displayName": "Logs: mouse -> QEMU window only",
+      "description": "Mouse only, down to raw packets and motion. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "mouse",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "mouse-serial",
+      "displayName": "Logs: mouse -> terminal only",
+      "description": "Mouse only, down to raw packets and motion. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "mouse",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "video",
+      "displayName": "Logs: video -> QEMU window + terminal",
+      "description": "Framebuffer and text console. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "video",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "video-screen",
+      "displayName": "Logs: video -> QEMU window only",
+      "description": "Framebuffer and text console. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "video",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "video-serial",
+      "displayName": "Logs: video -> terminal only",
+      "description": "Framebuffer and text console. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "video",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "drivers",
+      "displayName": "Logs: drivers -> QEMU window + terminal",
+      "description": "All drivers: IRQ, PIT, PS/2, keyboard, mouse, serial. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "drivers",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "drivers-screen",
+      "displayName": "Logs: drivers -> QEMU window only",
+      "description": "All drivers: IRQ, PIT, PS/2, keyboard, mouse, serial. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "drivers",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "drivers-serial",
+      "displayName": "Logs: drivers -> terminal only",
+      "description": "All drivers: IRQ, PIT, PS/2, keyboard, mouse, serial. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "drivers",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "full",
+      "displayName": "Logs: full -> QEMU window + terminal",
+      "description": "Every channel at DEBUG. Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "full",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "full-screen",
+      "displayName": "Logs: full -> QEMU window only",
+      "description": "Every channel at DEBUG. Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "full",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "full-serial",
+      "displayName": "Logs: full -> terminal only",
+      "description": "Every channel at DEBUG. Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "full",
+        "ORIGIN_LOG_SINKS": "serial"
+      }
+    },
+    {
+      "name": "trace",
+      "displayName": "Logs: trace -> QEMU window + terminal",
+      "description": "Every channel at TRACE (very noisy). Output: QEMU window + terminal.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "trace",
+        "ORIGIN_LOG_SINKS": "both"
+      }
+    },
+    {
+      "name": "trace-screen",
+      "displayName": "Logs: trace -> QEMU window only",
+      "description": "Every channel at TRACE (very noisy). Output: QEMU window only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "trace",
+        "ORIGIN_LOG_SINKS": "screen"
+      }
+    },
+    {
+      "name": "trace-serial",
+      "displayName": "Logs: trace -> terminal only",
+      "description": "Every channel at TRACE (very noisy). Output: terminal only.",
+      "inherits": "base",
+      "cacheVariables": {
+        "ORIGIN_LOG_PRESET": "trace",
+        "ORIGIN_LOG_SINKS": "serial"
       }
     }
   ],
