@@ -43,4 +43,11 @@ bool irq_register(uint8_t irq, origin_irq_handler_t handler);
  */
 bool irq_dispatch(const ORIGIN_EXCEPTION_FRAME *frame);
 
+/*
+ * Returns true while a hardware IRQ handler is running. The logging
+ * code uses this to queue messages instead of writing to slow devices
+ * from interrupt context.
+ */
+bool irq_in_interrupt(void);
+
 #endif
