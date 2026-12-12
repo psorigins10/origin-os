@@ -29,7 +29,7 @@
 typedef struct {
     int32_t x;          /* Pixel column, clamped to the screen. */
     int32_t y;          /* Pixel row, clamped to the screen. */
-    int32_t wheel;      /* Accumulated scroll steps (+ = away from user). */
+    int32_t wheel;      /* Accumulated scroll steps (+ = wheel up, away from user). */
     uint8_t buttons;    /* ORIGIN_MOUSE_BUTTON_* bit mask. */
 } ORIGIN_MOUSE_STATE;
 
