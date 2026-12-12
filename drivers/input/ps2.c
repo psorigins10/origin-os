@@ -21,6 +21,7 @@
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/mouse.h"
 #include "origin/drivers/input/ps2.h"
+#include "origin/log/log.h"
 
 #define PS2_DATA_PORT       0x60
 #define PS2_STATUS_PORT     0x64
@@ -143,7 +144,10 @@ bool ps2_init(void)
 
     /* 0xFF means the bus floats: there is no i8042 on this machine. */
     if (inb(PS2_STATUS_PORT) == 0xFF)
+    {
+        KLOG_WARN(PS2, "status port floats (0xFF): no i8042 controller");
         return false;
+    }
 
     /* Quiet both channels while the controller is configured. */
     if (!write_command(PS2_CMD_DISABLE_KBD) ||
@@ -181,6 +185,9 @@ bool ps2_init(void)
 
     ps2_flush();
 
+    KLOG_INFO(PS2, "i8042 ready, mouse port %s",
+              aux_present ? "present" : "absent");
+
     return true;
 }
 
@@ -203,7 +210,16 @@ static void ps2_irq(void)
         uint8_t data = inb(PS2_DATA_PORT);
 
         if ((status & PS2_STATUS_ERROR_MASK) != 0)
+        {
+            KLOG_WARN(PS2, "byte 0x%02x discarded: status 0x%02x "
+                           "reports a parity/timeout error",
+                      (unsigned)data, (unsigned)status);
             continue;
+        }
+
+        KLOG_TRACE(PS2, "%s byte 0x%02x",
+                   (status & PS2_STATUS_AUX_DATA) ? "mouse" : "keyboard",
+                   (unsigned)data);
 
         if ((status & PS2_STATUS_AUX_DATA) != 0)
             mouse_handle_byte(data);
@@ -237,4 +253,7 @@ void ps2_start(bool keyboard_ok, bool mouse_ok)
 
     if (mouse_ok)
         irq_register((uint8_t)PS2_IRQ_MOUSE, ps2_irq);
+
+    KLOG_INFO(PS2, "interrupts enabled: keyboard=%s mouse=%s",
+              keyboard_ok ? "yes" : "no", mouse_ok ? "yes" : "no");
 }
