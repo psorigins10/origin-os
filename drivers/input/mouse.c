@@ -20,19 +20,13 @@
 #include "origin/console/console.h"
 #include "origin/drivers/input/mouse.h"
 #include "origin/drivers/input/ps2.h"
-#include "origin/drivers/serial/serial.h"
-#include "origin/lib/fmt.h"
-#include "origin/printk/printk.h"
+#include "origin/log/log.h"
 
-/* Report button presses and releases to serial and the screen. */
-#ifndef ORIGIN_MOUSE_REPORT_BUTTONS
-#define ORIGIN_MOUSE_REPORT_BUTTONS 1
-#endif
-
-/* Wheel packets are consumed by the console; logging each one is noisy. */
-#ifndef ORIGIN_MOUSE_REPORT_WHEEL
-#define ORIGIN_MOUSE_REPORT_WHEEL 0
-#endif
+/*
+ * Mouse logging is controlled by the MOUSE log channel (see the CMake log
+ * presets): button changes are INFO, wheel steps are DEBUG, and pointer
+ * motion plus raw packets are TRACE.
+ */
 
 #define ORIGIN_MOUSE_SCROLL_LINES 3
 
@@ -143,7 +137,7 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height)
 
     if (!ps2_aux_available())
     {
-        serial_write("[MOUSE] controller has no mouse port\n");
+        KLOG_WARN(MOUSE, "controller has no mouse port");
         return false;
     }
 
@@ -152,8 +146,8 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height)
     /* A missing PS/2 mouse never acknowledges the reset command. */
     if (!aux_command(MOUSE_CMD_RESET))
     {
-        serial_write("[MOUSE] no PS/2 mouse detected "
-                     "(a USB mouse needs a USB driver)\n");
+        KLOG_WARN(MOUSE, "no PS/2 mouse detected "
+                         "(a USB mouse needs a USB driver)");
         return false;
     }
 
@@ -172,15 +166,10 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height)
     ps2_flush();
     active = true;
 
-    {
-        char digits[21];
-
-        serial_write("[MOUSE] PS/2 mouse ready, device id ");
-        serial_write(origin_fmt_u64(digits, device_id));
-        serial_write(device_id >= MOUSE_ID_WHEEL
-                         ? " (scroll wheel supported)\n"
-                         : " (no scroll wheel reported)\n");
-    }
+    KLOG_INFO(MOUSE, "PS/2 mouse ready, device id %u (%s)",
+              (unsigned)device_id,
+              device_id >= MOUSE_ID_WHEEL ? "scroll wheel supported"
+                                          : "no scroll wheel reported");
 
     return true;
 }
@@ -196,45 +185,14 @@ static int32_t clamp(int32_t value, uint32_t limit)
     return value;
 }
 
-#if ORIGIN_MOUSE_REPORT_BUTTONS || ORIGIN_MOUSE_REPORT_WHEEL
-static void append(char *destination, size_t capacity,
-                   size_t *length, const char *text)
+static void log_buttons(void)
 {
-    while (*text != '\0' && *length + 1U < capacity)
-        destination[(*length)++] = *text++;
-
-    destination[*length] = '\0';
+    KLOG_INFO(MOUSE, "buttons %c%c%c x=%d y=%d",
+              (state.buttons & ORIGIN_MOUSE_BUTTON_LEFT)   ? 'L' : '-',
+              (state.buttons & ORIGIN_MOUSE_BUTTON_MIDDLE) ? 'M' : '-',
+              (state.buttons & ORIGIN_MOUSE_BUTTON_RIGHT)  ? 'R' : '-',
+              (int)state.x, (int)state.y);
 }
-
-static void report_event(const char *label)
-{
-    char line[112];
-    char digits[22];
-    size_t length = 0;
-
-    line[0] = '\0';
-
-    append(line, sizeof(line), &length, "[MOUSE] ");
-    append(line, sizeof(line), &length, label);
-    append(line, sizeof(line), &length, " buttons=");
-    append(line, sizeof(line), &length,
-           (state.buttons & ORIGIN_MOUSE_BUTTON_LEFT) ? "L" : "-");
-    append(line, sizeof(line), &length,
-           (state.buttons & ORIGIN_MOUSE_BUTTON_MIDDLE) ? "M" : "-");
-    append(line, sizeof(line), &length,
-           (state.buttons & ORIGIN_MOUSE_BUTTON_RIGHT) ? "R" : "-");
-    append(line, sizeof(line), &length, " wheel=");
-    append(line, sizeof(line), &length, origin_fmt_i64(digits, state.wheel));
-    append(line, sizeof(line), &length, " x=");
-    append(line, sizeof(line), &length, origin_fmt_i64(digits, state.x));
-    append(line, sizeof(line), &length, " y=");
-    append(line, sizeof(line), &length, origin_fmt_i64(digits, state.y));
-    append(line, sizeof(line), &length, "\n");
-
-    serial_write(line);
-    printk(line);
-}
-#endif
 
 static void process_packet(void)
 {
@@ -242,7 +200,15 @@ static void process_packet(void)
 
     /* Discard packets where the hardware reports counter overflow. */
     if ((flags & MOUSE_PACKET_OVERFLOW) != 0)
+    {
+        KLOG_DEBUG(MOUSE, "dropped packet with overflow flags 0x%x",
+                   (unsigned)flags);
         return;
+    }
+
+    KLOG_TRACE(MOUSE, "packet %02x %02x %02x %02x",
+               (unsigned)packet[0], (unsigned)packet[1],
+               (unsigned)packet[2], (unsigned)packet[3]);
 
     /* 9-bit two's complement: the sign bits live in the flags byte. */
     int32_t dx = (int32_t)packet[1] - (int32_t)(((uint32_t)flags << 4) & 0x100U);
@@ -262,7 +228,13 @@ static void process_packet(void)
             if ((wheel & 0x08) != 0)
                 wheel -= 16;
 
-            state.wheel += wheel;
+            /*
+             * The PS/2 wheel axis is "Z": positive means the wheel was
+             * rolled toward the user (down), negative away (up). The
+             * driver's public convention is the opposite (+ = up), so
+             * the hardware value is negated.
+             */
+            state.wheel -= wheel;
 
             if ((packet[3] & 0x10U) != 0)
                 buttons |= ORIGIN_MOUSE_BUTTON_BACK;
@@ -272,7 +244,8 @@ static void process_packet(void)
         }
         else
         {
-            state.wheel += (int8_t)packet[3];
+            /* Signed 8-bit Z axis; negated as explained above. */
+            state.wheel -= (int8_t)packet[3];
         }
     }
 
@@ -287,19 +260,21 @@ static void process_packet(void)
      */
     int32_t wheel_delta = state.wheel - previous_wheel;
     if (wheel_delta != 0)
+    {
         console_scroll(wheel_delta * ORIGIN_MOUSE_SCROLL_LINES);
 
-#if ORIGIN_MOUSE_REPORT_BUTTONS
-    if (buttons != previous_buttons)
-        report_event("buttons");
-#endif
+        KLOG_DEBUG(MOUSE, "wheel %s by %d (total %d)",
+                   wheel_delta > 0 ? "up" : "down",
+                   (int)(wheel_delta > 0 ? wheel_delta : -wheel_delta),
+                   (int)state.wheel);
+    }
 
-#if ORIGIN_MOUSE_REPORT_WHEEL
-    if (wheel_delta != 0 && buttons == previous_buttons)
-        report_event("wheel");
-#else
-    (void)previous_buttons;
-#endif
+    if (buttons != previous_buttons)
+        log_buttons();
+
+    if (dx != 0 || dy != 0)
+        KLOG_TRACE(MOUSE, "move dx=%d dy=%d -> x=%d y=%d",
+                   (int)dx, (int)dy, (int)state.x, (int)state.y);
 }
 
 void mouse_handle_byte(uint8_t byte)
@@ -309,7 +284,10 @@ void mouse_handle_byte(uint8_t byte)
 
     /* The first byte of every packet has bit 3 set; use it to resync. */
     if (packet_index == 0 && (byte & MOUSE_PACKET_ALWAYS_ONE) == 0)
+    {
+        KLOG_TRACE(MOUSE, "resync: discarded byte 0x%02x", (unsigned)byte);
         return;
+    }
 
     packet[packet_index++] = byte;
 
