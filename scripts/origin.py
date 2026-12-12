@@ -288,15 +288,41 @@ def find_firmware() -> Path:
     )
 
 
+def serial_arguments(mode: str, serial_file: Path) -> list[str]:
+    """
+    Translate a log-sink choice into QEMU's COM1 wiring.
+
+    stdio - COM1 is your host terminal (Linux, Windows, WSL, MSYS2)
+    file  - COM1 is written to a log file; the terminal stays quiet
+    none  - COM1 is disconnected
+    """
+    if mode == "stdio":
+        return ["-serial", "stdio"]
+
+    if mode == "file":
+        serial_file.parent.mkdir(parents=True, exist_ok=True)
+        print(f"Serial output is being written to {serial_file}")
+        return ["-serial", f"file:{serial_file}"]
+
+    return ["-serial", "none"]
+
+
 def launch_qemu(
     debug: bool = False,
     esp_image: Path = ESP_IMAGE,
+    serial: str = "stdio",
+    serial_file: Path = DEFAULT_BUILD_DIR / "serial.log",
+    headless: bool = False,
 ) -> None:
     """
     Launch ORIGIN OS in QEMU using UEFI firmware.
 
     Debug mode enables the QEMU GDB server and pauses guest execution
     until a debugger connects.
+
+    The serial option selects where COM1 (the kernel's serial log sink)
+    goes. The framebuffer log sink always appears in the QEMU window,
+    unless headless mode removes the window.
     """
     if not esp_image.is_file():
         raise RuntimeError(
@@ -328,10 +354,12 @@ def launch_qemu(
 
         "-drive",
         f"format=raw,file={esp_image}",
-
-        "-serial",
-        "stdio",
     ])
+
+    command.extend(serial_arguments(serial, serial_file))
+
+    if headless:
+        command.extend(["-display", "none"])
 
     run_checked(command)
 
@@ -424,6 +452,23 @@ def main() -> int:
         type=Path,
         default=ESP_IMAGE,
     )
+    run_parser.add_argument(
+        "--serial",
+        choices=("stdio", "file", "none"),
+        default="stdio",
+        help="Where COM1 (serial log sink) goes",
+    )
+    run_parser.add_argument(
+        "--serial-file",
+        type=Path,
+        default=DEFAULT_BUILD_DIR / "serial.log",
+        help="Log file used with --serial file",
+    )
+    run_parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="Run without a QEMU window",
+    )
 
     debug_parser = subparsers.add_parser(
         "debug",
@@ -433,6 +478,23 @@ def main() -> int:
         "--esp-image",
         type=Path,
         default=ESP_IMAGE,
+    )
+    debug_parser.add_argument(
+        "--serial",
+        choices=("stdio", "file", "none"),
+        default="stdio",
+        help="Where COM1 (serial log sink) goes",
+    )
+    debug_parser.add_argument(
+        "--serial-file",
+        type=Path,
+        default=DEFAULT_BUILD_DIR / "serial.log",
+        help="Log file used with --serial file",
+    )
+    debug_parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="Run without a QEMU window",
     )
 
     subparsers.add_parser(
@@ -468,12 +530,18 @@ def main() -> int:
         elif args.command == "run":
             launch_qemu(
                 esp_image=args.esp_image,
+                serial=args.serial,
+                serial_file=args.serial_file,
+                headless=args.headless,
             )
 
         elif args.command == "debug":
             launch_qemu(
                 debug=True,
                 esp_image=args.esp_image,
+                serial=args.serial,
+                serial_file=args.serial_file,
+                headless=args.headless,
             )
 
         elif args.command == "clean":
