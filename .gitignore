@@ -76,3 +76,6 @@ Testing/
 # Bootable artifacts
 *.iso
 SHA256SUMS
+
+# Cache
+__pycache__
