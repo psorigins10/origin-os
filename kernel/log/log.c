@@ -294,10 +294,10 @@ static void emit(const log_entry_t *entry, uint32_t sinks)
     line[length++] = '\n';
     line[length] = '\0';
 
-    if ((sinks & ORIGIN_LOG_SINK_QEMU) != 0)
+    if ((sinks & ORIGIN_LOG_SINK_DISPLAY) != 0)
         console_writeLine(line, level_color(entry->level));
 
-    if ((sinks & ORIGIN_LOG_SINK_CONSOLE) != 0)
+    if ((sinks & ORIGIN_LOG_SINK_SERIAL) != 0)
         serial_write(line);
 }
 
@@ -385,7 +385,7 @@ void origin_log_flush(void)
     {
         uint32_t sinks = components[which].watch_sinks;
 
-        if ((sinks & ORIGIN_LOG_SINK_QEMU) != 0 && !erased_prompt)
+        if ((sinks & ORIGIN_LOG_SINK_DISPLAY) != 0 && !erased_prompt)
         {
             if (live_begin != NULL)
                 live_begin();
