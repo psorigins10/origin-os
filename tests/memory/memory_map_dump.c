@@ -17,13 +17,15 @@
  * Kernel memory-map diagnostic utility.
  *
  * Displays the UEFI memory descriptors supplied through ORIGIN_BOOT_INFO.
- * Output is produced through the MM log channel, so it is selected at
- * build time by the CMake log preset instead of by editing the code:
+ * Output is recorded in the "memory" log component and nothing is printed
+ * at boot. View it from the kernel shell:
  *
- *   INFO  - header and per-type totals
- *   DEBUG - one line per descriptor (type, range, pages, size, attributes)
+ *   log show memory --qemu       the QEMU window
+ *   log show memory --console    the host terminal / PowerShell
+ *   log show memory --level info totals only (hides per-descriptor lines)
  *
- * With the channel or level disabled the whole function compiles away.
+ * INFO lines hold the header and per-type totals; DEBUG lines hold one
+ * line per descriptor (type, range, pages, size, attributes).
  */
 
 #include <stdint.h>
@@ -35,8 +37,6 @@
 #include <origin/log/log.h>
 #include <origin/mm/memory_map.h>
 #include <origin/tests/memory/memory_map_dump.h>
-
-#if ORIGIN_LOG_ENABLED(MM, ORIGIN_LOG_INFO)
 
 #define MM_TYPE_COUNT 16U
 
@@ -81,8 +81,6 @@ static void format_size(char *buffer, size_t capacity, uint64_t bytes)
                         (unsigned long)(bytes >> 10));
 }
 
-#endif /* ORIGIN_LOG_ENABLED(MM, ORIGIN_LOG_INFO) */
-
 /*
  * Dump the UEFI memory map provided by the bootloader.
  *
@@ -94,7 +92,6 @@ static void format_size(char *buffer, size_t capacity, uint64_t bytes)
  */
 void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
 {
-#if ORIGIN_LOG_ENABLED(MM, ORIGIN_LOG_INFO)
     if (boot_info == NULL)
     {
         KLOG_ERROR(MM, "memory map dump: boot info is NULL");
@@ -193,7 +190,4 @@ void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
 
     KLOG_INFO(MM, "---- total described: %lu pages (%s) ----",
               (unsigned long)total_pages, size_text);
-#else
-    (void)boot_info;
-#endif
 }
