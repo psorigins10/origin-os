@@ -59,9 +59,9 @@ static const char *sink_text(uint32_t sinks)
 {
     switch (sinks)
     {
-    case ORIGIN_LOG_SINK_QEMU:    return "the QEMU window";
-    case ORIGIN_LOG_SINK_CONSOLE: return "the host terminal";
-    case ORIGIN_LOG_SINK_BOTH:    return "the QEMU window and host terminal";
+    case ORIGIN_LOG_SINK_DISPLAY:    return "the framebuffer display";
+    case ORIGIN_LOG_SINK_SERIAL: return "the serial port";
+    case ORIGIN_LOG_SINK_BOTH:    return "the framebuffer display and serial port";
     default:                      return "nowhere";
     }
 }
@@ -144,9 +144,9 @@ static void cmd_log_help(void)
     printk("  log unwatch [comp|all]            stop streaming\n");
     printk("  log clear <comp|all>              forget recorded logs\n");
     printk_color("Where to print\n", ORIGIN_COLOR_GREEN);
-    printk("  --qemu      the QEMU window (default)\n");
-    printk("  --console   the host terminal / PowerShell\n");
-    printk("  --screen    both the QEMU window and the host terminal\n");
+    printk("  --display   framebuffer display (default)\n");
+    printk("  --serial    COM1 hardware serial port\n");
+    printk("  --both      framebuffer display and serial port\n");
     printk_color("Other options for show\n", ORIGIN_COLOR_GREEN);
     printk("  --level <error|warn|info|debug|trace>   hide noisier lines\n");
     printk("  -n <count>                              only the newest lines\n");
@@ -166,8 +166,8 @@ static void cmd_log_list(void)
         uint32_t watch = origin_log_watching(i);
         const char *watch_text =
             watch == ORIGIN_LOG_SINK_BOTH ? "both" :
-            watch == ORIGIN_LOG_SINK_QEMU ? "qemu" :
-            watch == ORIGIN_LOG_SINK_CONSOLE ? "console" : "-";
+            watch == ORIGIN_LOG_SINK_DISPLAY ? "display" :
+            watch == ORIGIN_LOG_SINK_SERIAL ? "serial" : "-";
 
         printkf("  %-9s %5u  %-8s  %s\n", origin_log_name(i),
                 (unsigned)origin_log_count(i), watch_text,
@@ -192,7 +192,7 @@ typedef struct
 static const char *parse_log_args(int argc, char **argv, log_args_t *args)
 {
     args->component = -1;
-    args->sinks = ORIGIN_LOG_SINK_QEMU;
+    args->sinks = ORIGIN_LOG_SINK_DISPLAY;
     args->level = ORIGIN_LOG_TRACE;
     args->last_n = 0;
 
@@ -200,11 +200,12 @@ static const char *parse_log_args(int argc, char **argv, log_args_t *args)
     {
         const char *arg = argv[i];
 
-        if (equals(arg, "--qemu"))
-            args->sinks = ORIGIN_LOG_SINK_QEMU;
-        else if (equals(arg, "--console") || equals(arg, "--terminal"))
-            args->sinks = ORIGIN_LOG_SINK_CONSOLE;
-        else if (equals(arg, "--screen") || equals(arg, "--both"))
+        if (equals(arg, "--display") || equals(arg, "--qemu"))
+            args->sinks = ORIGIN_LOG_SINK_DISPLAY;
+        else if (equals(arg, "--serial") || equals(arg, "--console") ||
+                 equals(arg, "--terminal"))
+            args->sinks = ORIGIN_LOG_SINK_SERIAL;
+        else if (equals(arg, "--both") || equals(arg, "--screen"))
             args->sinks = ORIGIN_LOG_SINK_BOTH;
         else if (equals(arg, "--level"))
         {
@@ -246,7 +247,7 @@ static void cmd_log_show(int argc, char **argv)
     if (args.component < 0)
         {
             fail("usage: log show <component|all> "
-                    "[--qemu|--console|--screen] [--level L] [-n N]");
+                    "[--display|--serial|--both] [--level L] [-n N]");
             return;
         }
 
@@ -258,7 +259,7 @@ static void cmd_log_show(int argc, char **argv)
         return;
     }
 
-    if ((args.sinks & ORIGIN_LOG_SINK_CONSOLE) != 0)
+    if ((args.sinks & ORIGIN_LOG_SINK_SERIAL) != 0)
     {
         char header[64];
 
@@ -270,7 +271,7 @@ static void cmd_log_show(int argc, char **argv)
     uint32_t shown = origin_log_show(args.component, args.sinks,
                                      args.level, args.last_n);
 
-    if ((args.sinks & ORIGIN_LOG_SINK_CONSOLE) != 0)
+    if ((args.sinks & ORIGIN_LOG_SINK_SERIAL) != 0)
         serial_write("===== end =====\n");
 
     printkf_color(ORIGIN_COLOR_GRAY, "-- %u line(s) of '%s' shown on %s --\n",
@@ -291,7 +292,7 @@ static void cmd_log_watch(int argc, char **argv)
     if (args.component < 0)
         {
             fail("usage: log watch <component|all> "
-                    "[--qemu|--console|--screen]");
+                    "[--display|--serial|--both]");
             return;
         }
 
@@ -413,7 +414,7 @@ static void execute(char *text)
         if (argc == 1)
         {
             log_mode = true;
-            printk_color("Log mode. Try: list, show memory --qemu, "
+            printk_color("Log mode. Try: list, show memory --display, "
                          "help, exit\n", ORIGIN_COLOR_GRAY);
         }
         else

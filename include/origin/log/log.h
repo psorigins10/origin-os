@@ -27,10 +27,10 @@
  * printed unless you ask. From the kernel shell:
  *
  *     log list                       what components exist
- *     log show memory --qemu         replay memory logs in the QEMU window
- *     log show memory --console      ... on the host terminal / PowerShell
- *     log show memory --screen       ... on both
- *     log watch mouse --console      stream new mouse logs live
+ *     log show memory --display      replay logs on the framebuffer
+ *     log show memory --serial       replay logs on the COM1 serial port
+ *     log show memory --both         replay logs to both destinations
+ *     log watch mouse --serial      stream new mouse logs over serial
  *
  * Logging from kernel code:
  *
@@ -68,9 +68,9 @@ typedef enum
 } origin_log_channel_t;
 
 /* Where log lines are written. Values can be OR-ed. */
-#define ORIGIN_LOG_SINK_QEMU    1U  /* framebuffer console: the QEMU window */
-#define ORIGIN_LOG_SINK_CONSOLE 2U  /* COM1: host terminal / PowerShell      */
-#define ORIGIN_LOG_SINK_BOTH    (ORIGIN_LOG_SINK_QEMU | ORIGIN_LOG_SINK_CONSOLE)
+#define ORIGIN_LOG_SINK_DISPLAY  1U  /* framebuffer console */
+#define ORIGIN_LOG_SINK_SERIAL   2U  /* COM1 UART */
+#define ORIGIN_LOG_SINK_BOTH     (ORIGIN_LOG_SINK_DISPLAY | ORIGIN_LOG_SINK_SERIAL)
 
 #define KLOG(channel, level, ...) \
     origin_log_write(ORIGIN_LOGCH_##channel, (level), __VA_ARGS__)
