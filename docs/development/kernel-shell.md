@@ -1,7 +1,7 @@
 # Kernel shell and log commands
 
-When the kernel boots it shows an `origin>` prompt. Type in the QEMU
-window. Nothing noisy is printed at boot: every kernel log line is
+When the kernel boots it shows an `origin>` prompt. Type on a keyboard
+that is supported by the active input driver. Nothing noisy is printed at boot: every kernel log line is
 **recorded** per component and you ask to see it when you need it.
 
 Build and run exactly as before:
@@ -28,9 +28,9 @@ cmake --build build --target run
 
 | Flag | Output |
 |---|---|
-| `--qemu` (default) | the QEMU window |
-| `--console` (also `--terminal`) | the host terminal: Linux terminal, PowerShell, WSL |
-| `--screen` (also `--both`) | both of the above |
+| `--display` (default) | the framebuffer display, in QEMU or on physical hardware |
+| `--serial` | the COM1 UART; a physical serial terminal or a hypervisor serial redirect can receive it |
+| `--both` | framebuffer display and COM1 UART |
 
 Other options for `show`: `--level error|warn|info|debug|trace` hides
 noisier lines, and `-n <count>` prints only the newest lines.
@@ -39,13 +39,13 @@ noisier lines, and `-n <count>` prints only the newest lines.
 
 ```text
 origin> log list
-origin> log show memory --console            # memory map in your terminal
-origin> log show memory --screen --level info   # totals on both outputs
-origin> log show mouse -n 20 --qemu
-origin> log watch mouse --console            # live mouse events in the terminal
+origin> log show memory --serial            # memory map in your terminal
+origin> log show memory --both --level info   # totals on both outputs
+origin> log show mouse -n 20 --display
+origin> log watch mouse --serial            # live mouse events in the terminal
 origin> log unwatch
 origin> log
-log> show keyboard --console
+log> show keyboard --serial
 log> exit
 ```
 
@@ -53,9 +53,9 @@ Components: `boot`, `memory` (alias `mm`), `cpu`, `irq`, `timer` (`pit`),
 `ps2`, `keyboard` (`kbd`), `mouse`, `video`, `console`, `serial`, plus
 `all`, which merges every component in time order.
 
-Each component keeps its newest 256 lines. `--console` needs QEMU's serial
-port connected to your terminal, which `cmake --build build --target run`
-already does (`-serial stdio`).
+Each component keeps its newest 256 lines. `--serial` requires a serial
+terminal connected to COM1. The QEMU `run` target redirects its emulated
+COM1 to the launching terminal (`-serial stdio`).
 
 ## Writing logs in kernel code
 
@@ -79,3 +79,12 @@ Logging is safe in interrupt handlers: it only copies a line into the
 component's ring buffer. Writing to the screen or serial port happens
 from the kernel main loop, so logging cannot delay or corrupt keyboard
 and mouse handling.
+
+## Keyboard hardware support
+
+The current kernel input driver supports keyboards exposed through a
+legacy i8042/PS/2 controller. It resets the keyboard, checks the ACK and
+BAT self-test responses, enables scanning, and then receives input on IRQ 1.
+Some newer UEFI systems expose only USB keyboards and do not provide a
+legacy PS/2 controller; those systems require the not-yet-implemented USB
+xHCI/HID driver and will report that PS/2 input is unavailable.
