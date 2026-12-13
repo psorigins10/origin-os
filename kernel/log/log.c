@@ -23,37 +23,86 @@
 #include "origin/console/console.h"
 #include "origin/drivers/serial/serial.h"
 #include "origin/drivers/timer/pit.h"
-#include "origin/arch/x86_64/idt/irq.h"
+#include "origin/video/color/framebuffer_color.h"
 
-/* Longest line (including the newline) that can be queued. */
-#define LOG_LINE_MAX    208U
-
-/* Number of queued lines waiting for the idle loop. */
-#define LOG_RING_SLOTS  256U
+/* Lines kept per component, and the longest stored line. */
+#define LOG_CAPACITY    256U
+#define LOG_TEXT_MAX    120U
 
 typedef struct
 {
-    uint8_t color;
-    uint8_t is_log;     /* prefixed log line (vs raw printk text) */
-    uint8_t length;
-    char    text[LOG_LINE_MAX];
-} log_slot_t;
+    uint64_t seq;               /* global order across components */
+    uint8_t  level;
+    char     text[LOG_TEXT_MAX];
+} log_entry_t;
 
-static log_slot_t ring[LOG_RING_SLOTS];
-static volatile uint32_t ring_head;
-static volatile uint32_t ring_tail;
-static volatile uint32_t dropped_lines;
-static volatile bool draining;
-static volatile bool emergency;
-
-/* False while raw text (such as typing echo) left a line unfinished. */
-static bool at_line_start = true;
-
-static const char *const channel_names[ORIGIN_LOGCH_COUNT] =
+typedef struct
 {
-    "BOOT", "MM", "CPU", "IRQ", "PIT", "PS2",
-    "KBD", "MOUSE", "VIDEO", "CONSOLE", "SERIAL"
+    log_entry_t entries[LOG_CAPACITY];
+    volatile uint64_t head;     /* lines ever written (next index) */
+    uint64_t base;              /* lines before this were cleared  */
+    uint32_t watch_sinks;
+    uint64_t watch_cursor;
+} log_component_t;
+
+static log_component_t components[ORIGIN_LOGCH_COUNT];
+static volatile uint64_t next_seq = 1;
+
+static void (*live_begin)(void);
+static void (*live_end)(void);
+
+static const struct
+{
+    const char *name;
+    const char *alias;
+    const char *description;
+} info[ORIGIN_LOGCH_COUNT] =
+{
+    { "boot",     "",    "Kernel startup and status" },
+    { "memory",   "mm",  "UEFI memory map and memory manager" },
+    { "cpu",      "",    "GDT, TSS and IDT setup" },
+    { "irq",      "pic", "PIC remap and interrupt dispatch" },
+    { "timer",    "pit", "PIT system timer" },
+    { "ps2",      "",    "i8042 PS/2 controller" },
+    { "keyboard", "kbd", "Keyboard driver (keys, scancodes)" },
+    { "mouse",    "",    "Mouse driver (buttons, wheel, motion)" },
+    { "video",    "fb",  "Framebuffer" },
+    { "console",  "",    "Text console" },
+    { "serial",   "com1","Serial port (COM1)" },
 };
+
+/* ---- helpers ------------------------------------------------------- */
+
+static uint64_t irq_save(void)
+{
+    uint64_t flags;
+    __asm__ volatile ("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
+    return flags;
+}
+
+static void irq_restore(uint64_t flags)
+{
+    if ((flags & (1ULL << 9)) != 0)
+        __asm__ volatile ("sti" : : : "memory");
+}
+
+static char lower(char c)
+{
+    return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+}
+
+static bool equals_ci(const char *a, const char *b)
+{
+    while (*a != '\0' && *b != '\0')
+    {
+        if (lower(*a) != lower(*b))
+            return false;
+        ++a;
+        ++b;
+    }
+
+    return *a == *b;
+}
 
 static const char *level_name(int level)
 {
@@ -79,191 +128,20 @@ static origin_color_t level_color(int level)
     }
 }
 
-#if ORIGIN_LOG_ANSI
-static const char *ansi_code(origin_color_t color)
+/* Valid index range [first, head) of a component. Interrupts disabled. */
+static uint64_t first_index(const log_component_t *c)
 {
-    switch (color)
-    {
-    case ORIGIN_COLOR_RED:    return "\x1b[31m";
-    case ORIGIN_COLOR_GREEN:  return "\x1b[32m";
-    case ORIGIN_COLOR_YELLOW: return "\x1b[33m";
-    case ORIGIN_COLOR_BLUE:   return "\x1b[34m";
-    case ORIGIN_COLOR_CYAN:   return "\x1b[36m";
-    case ORIGIN_COLOR_GRAY:   return "\x1b[90m";
-    default:                  return "\x1b[37m";
-    }
-}
-#endif
+    uint64_t first = (c->head > LOG_CAPACITY) ? c->head - LOG_CAPACITY : 0;
 
-/*
- * Save RFLAGS and disable interrupts. Only the previous IF state is
- * restored, so these are safe to call from an IRQ handler.
- */
-static uint64_t irq_save(void)
-{
-    uint64_t flags;
-    __asm__ volatile ("pushfq; popq %0; cli" : "=r"(flags) : : "memory");
-    return flags;
+    return (c->base > first) ? c->base : first;
 }
 
-static void irq_restore(uint64_t flags)
-{
-    if ((flags & (1ULL << 9)) != 0)
-        __asm__ volatile ("sti" : : : "memory");
-}
-
-/*
- * The framebuffer console erases on '\b', but a terminal only moves the
- * cursor left. Send "\b \b" so deleting looks right on the host terminal.
- */
-static void serial_write_text(const char *text)
-{
-    for (; *text != '\0'; ++text)
-    {
-        if (*text == '\b')
-            serial_write("\b \b");
-        else
-            serial_write_char(*text);
-    }
-}
-
-/* Sends one finished line or chunk to every enabled sink. */
-static void emit(const char *text, origin_color_t color, bool is_log)
-{
-    /*
-     * A log line must not glue onto half-typed text: if the previous
-     * output did not end with a newline, finish that line first.
-     */
-    if (is_log && !at_line_start)
-    {
-        emit("\n", color, false);
-    }
-
-    if (*text != '\0')
-    {
-        char last = '\0';
-
-        for (const char *c = text; *c != '\0'; ++c)
-            last = *c;
-
-        if (last == '\n')
-            at_line_start = true;
-        else if (last != '\b')
-            at_line_start = false;
-    }
-
-    bool to_screen = ORIGIN_LOG_SCREEN || emergency;
-    bool to_serial = ORIGIN_LOG_SERIAL || emergency;
-
-    if (to_screen)
-        console_writeLine(text, color);
-
-    if (to_serial)
-    {
-#if ORIGIN_LOG_ANSI
-        serial_write(ansi_code(color));
-        serial_write_text(text);
-        serial_write("\x1b[0m");
-#else
-        serial_write_text(text);
-#endif
-    }
-}
-
-/* Appends to the ring. Must be called with interrupts disabled. */
-static void push(const char *text, size_t length, origin_color_t color,
-                 bool is_log)
-{
-    uint32_t next = (ring_head + 1U) % LOG_RING_SLOTS;
-
-    if (next == ring_tail)
-    {
-        ++dropped_lines;
-        return;
-    }
-
-    log_slot_t *slot = &ring[ring_head];
-
-    for (size_t i = 0; i < length; ++i)
-        slot->text[i] = text[i];
-
-    slot->text[length] = '\0';
-    slot->length = (uint8_t)length;
-    slot->color = (uint8_t)color;
-    slot->is_log = is_log ? 1U : 0U;
-
-    ring_head = next;
-}
-
-void origin_log_flush(void)
-{
-    if (irq_in_interrupt())
-        return;
-
-    uint64_t flags = irq_save();
-
-    if (draining)
-    {
-        irq_restore(flags);
-        return;
-    }
-
-    draining = true;
-
-    while (ring_tail != ring_head)
-    {
-        log_slot_t slot = ring[ring_tail];
-
-        ring_tail = (ring_tail + 1U) % LOG_RING_SLOTS;
-
-        /*
-         * Emit with the caller's interrupt state so a slow serial write
-         * does not hold off the keyboard and mouse. Anything that
-         * arrives meanwhile is queued and picked up by this loop.
-         */
-        irq_restore(flags);
-        emit(slot.text, (origin_color_t)slot.color, slot.is_log != 0);
-        (void)irq_save();
-    }
-
-    uint32_t lost = dropped_lines;
-    dropped_lines = 0;
-    draining = false;
-
-    irq_restore(flags);
-
-    if (lost != 0)
-    {
-        char line[64];
-
-        origin_snprintf(line, sizeof(line),
-                        "[LOG] %u line(s) dropped: queue was full\n",
-                        (unsigned)lost);
-        emit(line, ORIGIN_COLOR_YELLOW, true);
-    }
-}
-
-/* Queues (or, in emergency mode, directly emits) one finished line. */
-static void submit(const char *text, size_t length, origin_color_t color,
-                   bool is_log)
-{
-    if (emergency)
-    {
-        emit(text, color, is_log);
-        return;
-    }
-
-    uint64_t flags = irq_save();
-    push(text, length, color, is_log);
-    irq_restore(flags);
-
-    origin_log_flush();
-}
+/* ---- recording (IRQ-safe) ----------------------------------------- */
 
 void origin_log_write(origin_log_channel_t channel, int level,
                       const char *format, ...)
 {
-    char line[LOG_LINE_MAX];
+    char line[LOG_TEXT_MAX];
     uint64_t ticks = pit_ticks();
     uint32_t hz = pit_frequency();
     uint64_t millis = (hz != 0) ? (ticks * 1000U) / hz : 0;
@@ -272,90 +150,342 @@ void origin_log_write(origin_log_channel_t channel, int level,
         channel = ORIGIN_LOGCH_BOOT;
 
     size_t length = origin_snprintf(line, sizeof(line),
-                                    "[%3lu.%03lu] %-5s %-7s ",
+                                    "[%3lu.%03lu] %-5s %-8s ",
                                     (unsigned long)(millis / 1000U),
                                     (unsigned long)(millis % 1000U),
                                     level_name(level),
-                                    channel_names[channel]);
-
-    if (length >= sizeof(line) - 2U)
-        length = sizeof(line) - 3U;
+                                    info[channel].name);
 
     va_list args;
 
     va_start(args, format);
-    size_t body = origin_vsnprintf(line + length, sizeof(line) - length,
-                                   format, args);
+    length += origin_vsnprintf(line + length, sizeof(line) - length,
+                               format, args);
     va_end(args);
 
-    length += body;
-
-    /* Truncated lines still end with a visible marker and a newline. */
-    if (length > sizeof(line) - 2U)
+    if (length >= sizeof(line))
     {
-        length = sizeof(line) - 2U;
-        line[length - 1U] = '~';
+        length = sizeof(line) - 1U;
+        line[length - 1U] = '~';        /* visible truncation marker */
     }
 
-    /* Accept messages with or without a trailing newline. */
-    if (length > 0 && line[length - 1U] == '\n')
-        --length;
+    while (length > 0 && line[length - 1U] == '\n')
+        line[--length] = '\0';
+
+    log_component_t *c = &components[channel];
+    uint64_t flags = irq_save();
+    log_entry_t *entry = &c->entries[c->head % LOG_CAPACITY];
+
+    for (size_t i = 0; i <= length; ++i)
+        entry->text[i] = line[i];
+
+    entry->level = (uint8_t)level;
+    entry->seq = next_seq++;
+    c->head = c->head + 1U;
+
+    irq_restore(flags);
+}
+
+/* ---- reading ------------------------------------------------------- */
+
+/* Walks one or more components in global time order. */
+typedef struct
+{
+    uint32_t mask;                          /* components included */
+    uint64_t cursor[ORIGIN_LOGCH_COUNT];
+    uint64_t end[ORIGIN_LOGCH_COUNT];
+    uint32_t overwritten;                   /* lines lost to ring wrap */
+} walker_t;
+
+static void walker_start(walker_t *w, int component, bool from_watch)
+{
+    w->mask = 0;
+    w->overwritten = 0;
+
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+    {
+        if (component != ORIGIN_LOG_ALL && component != i)
+            continue;
+
+        if (from_watch && components[i].watch_sinks == 0)
+            continue;
+
+        uint64_t flags = irq_save();
+
+        w->mask |= 1U << i;
+        w->end[i] = components[i].head;
+        w->cursor[i] = from_watch ? components[i].watch_cursor
+                                  : first_index(&components[i]);
+
+        irq_restore(flags);
+    }
+}
+
+/*
+ * Returns the next line (oldest first) with its level and component, or
+ * false when every included component is exhausted. Lines above
+ * max_level are skipped.
+ */
+static bool walker_next(walker_t *w, int max_level, log_entry_t *out,
+                        int *component)
+{
+    for (;;)
+    {
+        int best = -1;
+        log_entry_t candidate;
+
+        for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+        {
+            if ((w->mask & (1U << i)) == 0)
+                continue;
+
+            uint64_t flags = irq_save();
+            log_component_t *c = &components[i];
+            uint64_t first = first_index(c);
+
+            if (w->cursor[i] < first)
+            {
+                w->overwritten += (uint32_t)(first - w->cursor[i]);
+                w->cursor[i] = first;
+            }
+
+            bool available = w->cursor[i] < w->end[i];
+
+            if (available)
+            {
+                const log_entry_t *entry =
+                    &c->entries[w->cursor[i] % LOG_CAPACITY];
+
+                if (best < 0 || entry->seq < candidate.seq)
+                {
+                    candidate = *entry;
+                    best = i;
+                }
+            }
+
+            irq_restore(flags);
+        }
+
+        if (best < 0)
+            return false;
+
+        ++w->cursor[best];
+
+        if (candidate.level > max_level)
+            continue;
+
+        *out = candidate;
+        *component = best;
+        return true;
+    }
+}
+
+static void emit(const log_entry_t *entry, uint32_t sinks)
+{
+    char line[LOG_TEXT_MAX + 2U];
+    size_t length = 0;
+
+    while (entry->text[length] != '\0' && length < LOG_TEXT_MAX)
+    {
+        line[length] = entry->text[length];
+        ++length;
+    }
 
     line[length++] = '\n';
     line[length] = '\0';
 
-    submit(line, length, level_color(level), true);
+    if ((sinks & ORIGIN_LOG_SINK_QEMU) != 0)
+        console_writeLine(line, level_color(entry->level));
+
+    if ((sinks & ORIGIN_LOG_SINK_CONSOLE) != 0)
+        serial_write(line);
 }
 
-void origin_log_raw(const char *text, origin_color_t color)
+uint32_t origin_log_show(int component, uint32_t sinks,
+                         int max_level, uint32_t last_n)
 {
-    if (text == NULL)
+    walker_t w;
+    log_entry_t entry;
+    int which;
+    uint32_t skip = 0;
+    uint32_t shown = 0;
+
+    if (component < 0 || component > ORIGIN_LOG_ALL)
+        return 0;
+
+    walker_start(&w, component, false);
+
+    if (last_n != 0)
+    {
+        /* First pass: count matching lines so only the newest N print. */
+        walker_t counter = w;
+        uint32_t total = 0;
+
+        while (walker_next(&counter, max_level, &entry, &which))
+            ++total;
+
+        skip = (total > last_n) ? total - last_n : 0;
+    }
+
+    while (walker_next(&w, max_level, &entry, &which))
+    {
+        if (skip != 0)
+        {
+            --skip;
+            continue;
+        }
+
+        emit(&entry, sinks);
+        ++shown;
+    }
+
+    return shown;
+}
+
+/* ---- live watching -------------------------------------------------- */
+
+void origin_log_watch(int component, uint32_t sinks)
+{
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+    {
+        if (component != ORIGIN_LOG_ALL && component != i)
+            continue;
+
+        uint64_t flags = irq_save();
+
+        components[i].watch_sinks = sinks;
+        components[i].watch_cursor = components[i].head;    /* from now on */
+
+        irq_restore(flags);
+    }
+}
+
+void origin_log_flush(void)
+{
+    bool pending = false;
+
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+    {
+        if (components[i].watch_sinks != 0 &&
+            components[i].watch_cursor < components[i].head)
+            pending = true;
+    }
+
+    if (!pending)
         return;
 
-    char chunk[LOG_LINE_MAX];
-    size_t used = 0;
+    walker_t w;
+    log_entry_t entry;
+    int which;
+    bool erased_prompt = false;
 
-    for (; *text != '\0'; ++text)
+    walker_start(&w, ORIGIN_LOG_ALL, true);
+
+    while (walker_next(&w, ORIGIN_LOG_TRACE, &entry, &which))
     {
-        chunk[used++] = *text;
+        uint32_t sinks = components[which].watch_sinks;
 
-        /* Split long text into slot-sized pieces, preferring line ends. */
-        if (*text == '\n' || used == sizeof(chunk) - 1U)
+        if ((sinks & ORIGIN_LOG_SINK_QEMU) != 0 && !erased_prompt)
         {
-            chunk[used] = '\0';
-            submit(chunk, used, color, false);
-            used = 0;
+            if (live_begin != NULL)
+                live_begin();
+            erased_prompt = true;
         }
+
+        emit(&entry, sinks);
     }
 
-    if (used != 0)
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
     {
-        chunk[used] = '\0';
-        submit(chunk, used, color, false);
+        if ((w.mask & (1U << i)) != 0)
+            components[i].watch_cursor = w.cursor[i];
     }
+
+    if (erased_prompt && live_end != NULL)
+        live_end();
 }
 
-void origin_log_emergency(void)
+void origin_log_set_live_hooks(void (*begin)(void), void (*end)(void))
 {
-    /* Anything already queued is written first, in order. */
-    uint64_t flags = irq_save();
-
-    while (ring_tail != ring_head)
-    {
-        log_slot_t slot = ring[ring_tail];
-
-        ring_tail = (ring_tail + 1U) % LOG_RING_SLOTS;
-        emit(slot.text, (origin_color_t)slot.color, slot.is_log != 0);
-    }
-
-    emergency = true;
-    irq_restore(flags);
+    live_begin = begin;
+    live_end = end;
 }
 
-void origin_log_print_config(void)
+/* ---- queries --------------------------------------------------------- */
+
+const char *origin_log_name(int component)
 {
-    KLOG_INFO(BOOT, "log config: preset=%s level=%s sinks=%s",
-              ORIGIN_LOG_PRESET_NAME, ORIGIN_LOG_LEVEL_NAME,
-              ORIGIN_LOG_SINKS_NAME);
-    KLOG_INFO(BOOT, "log channels: %s", ORIGIN_LOG_CHANNELS_NAME);
+    if (component == ORIGIN_LOG_ALL)
+        return "all";
+
+    return (component >= 0 && component < ORIGIN_LOGCH_COUNT)
+        ? info[component].name : "?";
+}
+
+const char *origin_log_description(int component)
+{
+    if (component == ORIGIN_LOG_ALL)
+        return "Every component, merged in time order";
+
+    return (component >= 0 && component < ORIGIN_LOGCH_COUNT)
+        ? info[component].description : "";
+}
+
+int origin_log_find(const char *name)
+{
+    if (name == NULL)
+        return -1;
+
+    if (equals_ci(name, "all"))
+        return ORIGIN_LOG_ALL;
+
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+    {
+        if (equals_ci(name, info[i].name) ||
+            (info[i].alias[0] != '\0' && equals_ci(name, info[i].alias)))
+            return i;
+    }
+
+    return -1;
+}
+
+uint32_t origin_log_count(int component)
+{
+    uint32_t total = 0;
+
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+    {
+        if (component != ORIGIN_LOG_ALL && component != i)
+            continue;
+
+        uint64_t flags = irq_save();
+        total += (uint32_t)(components[i].head - first_index(&components[i]));
+        irq_restore(flags);
+    }
+
+    return total;
+}
+
+uint32_t origin_log_watching(int component)
+{
+    if (component < 0 || component >= ORIGIN_LOGCH_COUNT)
+        return 0;
+
+    return components[component].watch_sinks;
+}
+
+void origin_log_clear(int component)
+{
+    for (int i = 0; i < ORIGIN_LOGCH_COUNT; ++i)
+    {
+        if (component != ORIGIN_LOG_ALL && component != i)
+            continue;
+
+        uint64_t flags = irq_save();
+
+        components[i].base = components[i].head;
+        components[i].watch_cursor = components[i].head;
+
+        irq_restore(flags);
+    }
 }
