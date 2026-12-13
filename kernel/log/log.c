@@ -69,6 +69,7 @@ static const struct
     { "video",    "fb",  "Framebuffer" },
     { "console",  "",    "Text console" },
     { "serial",   "com1","Serial port (COM1)" },
+    { "usb",      "xhci", "USB controller and HID devices" },
 };
 
 /* ---- helpers ------------------------------------------------------- */
