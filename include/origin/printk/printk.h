@@ -19,22 +19,7 @@
 #include "origin/video/color/framebuffer_color.h"
 
 /*
- * printk writes kernel text to the log sinks selected at build time
- * (framebuffer console, serial port, or both; see cmake/LogPresets.cmake).
- *
- * printk is NOT filtered by log channel or level: it is for output that
- * must always be visible, such as the boot banner and keyboard echo. For
- * debug output that should come and go with the build preset, use the
- * KLOG_* macros from origin/log/log.h instead.
- *
- * All printk functions are safe to call from interrupt handlers: from
- * an IRQ the text is queued and written later by the idle loop.
- */
-
-/*
  * Prints a null-terminated message using the default console color.
- * The message is printed verbatim (no format processing), so text such
- * as "100%" is safe.
  *
  * @param message Pointer to the message to display.
  */
@@ -52,9 +37,9 @@ void printk_color(
 );
 
 /*
- * Prints printf-style formatted text. Supports %c %s %d %i %u %x %X %o
- * %p %% with 0 and - flags, a width, and the l, ll, z length modifiers.
- * Output longer than the internal line buffer is truncated.
+ * Prints printf-style formatted text to the console. Supports
+ * %c %s %d %i %u %x %X %o %p %% with 0 and - flags, a width, and the
+ * l, ll, z length modifiers. Output longer than 256 bytes is truncated.
  */
 void printkf(const char *format, ...)
     __attribute__((format(printf, 1, 2)));
