@@ -24,7 +24,8 @@
 #define ORIGIN_PS2_TIMEOUT_RESET  50000000U
 
 /*
- * Initializes the i8042 PS/2 controller with its IRQs still disabled.
+ * Initializes the i8042 PS/2 controller. Its IRQs stay disabled;
+ * input is read by ps2_poll().
  *
  * @return false if no controller is present (common on newer PCs).
  */
@@ -45,11 +46,7 @@ bool ps2_write_aux(uint8_t byte);
 /* Reads one byte, waiting up to spin_limit status polls. */
 bool ps2_read_data(uint8_t *byte, uint32_t spin_limit);
 
-/*
- * Enables PS/2 interrupts for the devices that initialized
- * successfully and registers the IRQ 1 and IRQ 12 handlers.
- * Call after keyboard_init() and mouse_init().
- */
-void ps2_start(bool keyboard_ok, bool mouse_ok);
+/* Reads and decodes all waiting bytes. Call from the main loop. */
+void ps2_poll(void);
 
 #endif
