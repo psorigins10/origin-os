@@ -22,12 +22,6 @@
 #include "origin/log/log.h"
 
 static origin_irq_handler_t irq_handlers[ORIGIN_PIC_IRQ_COUNT];
-static volatile uint32_t irq_nesting;
-
-bool irq_in_interrupt(void)
-{
-    return irq_nesting != 0;
-}
 
 bool irq_register(uint8_t irq, origin_irq_handler_t handler)
 {
@@ -56,20 +50,13 @@ bool irq_dispatch(const ORIGIN_EXCEPTION_FRAME *frame)
 
     uint8_t irq = (uint8_t)(frame->vector - ORIGIN_PIC_VECTOR_BASE);
 
-    /* Mark IRQ context first so logging from here is only queued. */
-    ++irq_nesting;
-
     /* Spurious interrupts get no handler call and no normal EOI. */
     if (pic_irq_is_spurious(irq))
     {
         KLOG_WARN(IRQ, "spurious IRQ %u ignored", (unsigned)irq);
         pic_ack_spurious(irq);
-        --irq_nesting;
         return true;
     }
-
-    KLOG_TRACE(IRQ, "IRQ %u (vector %u)", (unsigned)irq,
-               (unsigned)frame->vector);
 
     if (irq_handlers[irq] != NULL)
         irq_handlers[irq]();
@@ -78,8 +65,6 @@ bool irq_dispatch(const ORIGIN_EXCEPTION_FRAME *frame)
 
     /* Without an EOI the PIC never delivers this line again. */
     pic_send_eoi(irq);
-
-    --irq_nesting;
 
     return true;
 }
