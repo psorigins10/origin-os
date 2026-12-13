@@ -16,7 +16,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "origin/arch/x86_64/idt/irq.h"
 #include "origin/arch/x86_64/port_io.h"
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/mouse.h"
@@ -49,12 +48,10 @@
 #define PS2_CFG_AUX_CLOCK_OFF   0x20
 #define PS2_CFG_TRANSLATION     0x40
 
-#define PS2_IRQ_KEYBOARD        1U
-#define PS2_IRQ_MOUSE           12U
+/* Upper bound on bytes drained per poll. */
+#define PS2_DRAIN_LIMIT         32U
 
-/* Upper bound on bytes drained per interrupt. */
-#define PS2_IRQ_DRAIN_LIMIT     32U
-
+static bool controller_present;
 static bool aux_present;
 
 static bool wait_input_clear(void)
@@ -142,6 +139,9 @@ bool ps2_init(void)
 {
     uint8_t config;
 
+    controller_present = false;
+    aux_present = false;
+
     /* 0xFF means the bus floats: there is no i8042 on this machine. */
     if (inb(PS2_STATUS_PORT) == 0xFF)
     {
@@ -149,40 +149,37 @@ bool ps2_init(void)
         return false;
     }
 
-    /* Quiet both channels while the controller is configured. */
-    if (!write_command(PS2_CMD_DISABLE_KBD) ||
-        !write_command(PS2_CMD_DISABLE_AUX))
-    {
-        return false;
-    }
+    controller_present = true;
 
+    /*
+     * Laptop embedded controllers only emulate an i8042, and some are
+     * slow or ignore commands. The firmware already had the keyboard
+     * working, so no failure below is fatal: polling still reads it.
+     */
+    (void)write_command(PS2_CMD_DISABLE_KBD);
+    (void)write_command(PS2_CMD_DISABLE_AUX);
     ps2_flush();
 
-    if (!read_config(&config))
-        return false;
-
-    /*
-     * Keep both IRQs off for now. Translation is forced on so the
-     * keyboard always reports scancode set 1, which keyboard.c decodes.
-     */
-    config &= (uint8_t)~(PS2_CFG_KBD_IRQ | PS2_CFG_AUX_IRQ);
-    config |= PS2_CFG_TRANSLATION;
-
-    if (!write_config(config))
-        return false;
-
-    /*
-     * Enabling the second channel clears its clock-disable bit only
-     * on dual-channel controllers, which tells us a mouse port exists.
-     */
-    aux_present = false;
+    if (read_config(&config))
+    {
+        /*
+         * Input is polled, so the device IRQs stay off. Translation
+         * makes the keyboard report scancode set 1 for keyboard.c.
+         */
+        config &= (uint8_t)~(PS2_CFG_KBD_IRQ | PS2_CFG_AUX_IRQ |
+                             PS2_CFG_KBD_CLOCK_OFF);
+        config |= PS2_CFG_TRANSLATION;
+        (void)write_config(config);
+    }
+    else
+    {
+        KLOG_WARN(PS2, "no configuration byte; keeping firmware settings");
+    }
 
     if (write_command(PS2_CMD_ENABLE_AUX) && read_config(&config))
         aux_present = (config & PS2_CFG_AUX_CLOCK_OFF) == 0;
 
-    if (!write_command(PS2_CMD_ENABLE_KBD))
-        return false;
-
+    (void)write_command(PS2_CMD_ENABLE_KBD);
     ps2_flush();
 
     KLOG_INFO(PS2, "i8042 ready, mouse port %s",
@@ -192,14 +189,15 @@ bool ps2_init(void)
 }
 
 /*
- * Shared handler for IRQ 1 and IRQ 12.
- *
- * Both devices deliver bytes through the same output buffer, so one
- * routine drains it and routes each byte by its source bit.
+ * Keyboard and mouse deliver bytes through the same output buffer, so
+ * one routine drains it and routes each byte by its source bit.
  */
-static void ps2_irq(void)
+void ps2_poll(void)
 {
-    for (uint32_t i = 0; i < PS2_IRQ_DRAIN_LIMIT; ++i)
+    if (!controller_present)
+        return;
+
+    for (uint32_t i = 0; i < PS2_DRAIN_LIMIT; ++i)
     {
         uint8_t status = inb(PS2_STATUS_PORT);
 
@@ -226,58 +224,4 @@ static void ps2_irq(void)
         else
             keyboard_handle_byte(data);
     }
-}
-
-void ps2_start(bool keyboard_ok, bool mouse_ok)
-{
-    uint8_t config;
-
-    ps2_flush();
-
-    if (!read_config(&config))
-    {
-        KLOG_ERROR(PS2, "could not read controller configuration; input IRQs remain disabled");
-        return;
-    }
-
-    /* Register handlers before enabling device IRQ generation. */
-    if (keyboard_ok && !irq_register((uint8_t)PS2_IRQ_KEYBOARD, ps2_irq))
-    {
-        KLOG_ERROR(PS2, "could not register keyboard IRQ 1");
-        keyboard_ok = false;
-    }
-
-    if (mouse_ok && !irq_register((uint8_t)PS2_IRQ_MOUSE, ps2_irq))
-    {
-        KLOG_ERROR(PS2, "could not register mouse IRQ 12");
-        mouse_ok = false;
-    }
-
-    config &= (uint8_t)~(PS2_CFG_KBD_IRQ | PS2_CFG_AUX_IRQ);
-    if (keyboard_ok)
-        config |= PS2_CFG_KBD_IRQ;
-    if (mouse_ok)
-        config |= PS2_CFG_AUX_IRQ;
-
-    /* Keep an unavailable device's clock disabled. */
-    if (keyboard_ok)
-        config &= (uint8_t)~PS2_CFG_KBD_CLOCK_OFF;
-    else
-        config |= PS2_CFG_KBD_CLOCK_OFF;
-
-    if (mouse_ok)
-        config &= (uint8_t)~PS2_CFG_AUX_CLOCK_OFF;
-    else
-        config |= PS2_CFG_AUX_CLOCK_OFF;
-
-    if (!write_config(config))
-    {
-        KLOG_ERROR(PS2, "could not enable controller IRQs; keyboard=%s mouse=%s",
-                   keyboard_ok ? "ready" : "off",
-                   mouse_ok ? "ready" : "off");
-        return;
-    }
-
-    KLOG_INFO(PS2, "interrupts enabled: keyboard=%s mouse=%s",
-              keyboard_ok ? "yes" : "no", mouse_ok ? "yes" : "no");
 }
