@@ -30,6 +30,7 @@
 #include "origin/drivers/input/ps2.h"
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/mouse.h"
+#include "origin/drivers/usb/xhci.h"
 #include "origin/tests/memory/memory_map_dump.h"
 #include "origin/log/log.h"
 #include "origin/shell/shell.h"
@@ -185,24 +186,26 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     pit_init(100);
 
     /*
-     * PS/2 keyboard and mouse. Device setup is polled with interrupts
-     * still disabled; ps2_start() then enables the device IRQs.
+     * Input is polled from the idle loop, so it does not depend on how
+     * the firmware left interrupt routing. PS/2 covers most built-in
+     * laptop keyboards; the xHCI driver covers USB keyboards and mice.
      */
-    if (ps2_init())
-    {
-        bool keyboard_ok = keyboard_init();
-        bool mouse_ok = mouse_init(BootInfo->fb_width,
-                                   BootInfo->fb_height);
+    bool ps2_ok = ps2_init();
+    bool keyboard_ack = ps2_ok && keyboard_init();
 
-        if (!keyboard_ok)
-            KLOG_WARN(KBD, "keyboard did not respond");
+    /* Also sets the pointer bounds used by the USB mouse. */
+    (void)mouse_init(BootInfo->fb_width, BootInfo->fb_height);
 
-        ps2_start(keyboard_ok, mouse_ok);
-    }
-    else
-    {
-        KLOG_WARN(PS2, "no i8042 controller found; PS/2 input unavailable (USB HID support is not implemented yet)");
-    }
+    usb_init();
+
+    printkf("Input: PS/2 %s%s\n",
+            ps2_ok ? "controller found" : "controller not found",
+            !ps2_ok ? "" : keyboard_ack ? ", keyboard answered"
+                                        : ", keyboard silent");
+    printkf("Input: USB %u controller(s), %u keyboard(s), %u mouse/mice\n",
+            (unsigned)usb_controller_count(),
+            (unsigned)usb_keyboard_count(),
+            (unsigned)usb_mouse_count());
 
     /* Report the kernel initialization status. */
     printk("\nORIGIN OS\n");
@@ -226,16 +229,20 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     __asm__ volatile ("sti");
 
     /*
-     * Keep the processor idle until another kernel subsystem,
-     * such as the scheduler, takes control.
+     * Poll the input devices until another kernel subsystem, such as
+     * the scheduler, takes control.
      */
     for (;;)
     {
-        __asm__ volatile ("hlt");
+        /* "hlt" would sleep until an interrupt that may never come. */
+        __asm__ volatile ("pause");
+
+        ps2_poll();
+        usb_poll();
 
         /*
-         * Interrupt handlers only record log lines and queue keys and
-         * scroll requests. Here, with interrupts enabled, stream watched
+         * Input decoding only records log lines and queues keys and
+         * scroll requests. Here, stream watched
          * logs, run the shell on typed characters, then apply scrolling
          * and repaint the console.
          */
