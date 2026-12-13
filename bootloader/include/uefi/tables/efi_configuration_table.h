@@ -16,12 +16,17 @@
 #ifndef EFI_CONFIGURATION_TABLE_H
 #define EFI_CONFIGURATION_TABLE_H
 
+#include <uefi/efi_types.h>
+
 /*
- * Forward declaration of the UEFI configuration table structure.
+ * One entry of the firmware configuration table array.
  *
- * The complete structure definition can be provided separately
- * when configuration table entries are implemented.
+ * VendorGuid identifies the table (ACPI, SMBIOS, ...).
+ * VendorTable points to the table itself.
  */
-typedef struct _EFI_CONFIGURATION_TABLE EFI_CONFIGURATION_TABLE;
+typedef struct _EFI_CONFIGURATION_TABLE {
+    EFI_GUID VendorGuid;
+    VOID *VendorTable;
+} EFI_CONFIGURATION_TABLE;
 
 #endif

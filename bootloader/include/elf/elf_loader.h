@@ -36,4 +36,20 @@ EFI_STATUS LoadKernel(
     UINT64 *EntryPoint
 );
 
+/*
+ * Same as LoadKernel(), and additionally reports where the image was
+ * placed in physical memory.
+ *
+ * PhysBase receives the page-aligned base address (may be NULL).
+ * PhysSize receives the page-aligned size in bytes (may be NULL).
+ */
+EFI_STATUS LoadKernelImage(
+    EFI_SYSTEM_TABLE *SystemTable,
+    VOID *KernelFile,
+    UINTN KernelFileSize,
+    UINT64 *EntryPoint,
+    UINT64 *PhysBase,
+    UINT64 *PhysSize
+);
+
 #endif

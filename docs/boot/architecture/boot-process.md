@@ -58,6 +58,13 @@ efi_main()
       │
       ├── UEFI interface initialization
       │
+      ├── Graphics Output Protocol
+      │
+      ├── Boot menu                 (see boot-menu.md)
+      │        │
+      │        ▼
+      │   Boot mode: normal or debug
+      │
       ├── Loaded Image Protocol
       │        │
       │        ▼
@@ -83,7 +90,7 @@ efi_main()
       │
       ├── Initial memory map
       │
-      ├── ORIGIN_BOOT_INFO
+      ├── ORIGIN_BOOT_INFO          (mode, firmware, ACPI, SMBIOS, ...)
       │
       ├── Final memory map
       │
@@ -184,20 +191,27 @@ Before leaving the UEFI environment, the bootloader constructs:
 ORIGIN_BOOT_INFO
 ```
 
-The current structure contains:
+The structure (protocol 0.2) contains:
 
 ```text
-Memory map address
-Memory map size
-Memory descriptor size
+Protocol and bootloader version, structure size, flags
+Boot mode chosen in the boot menu, command line
 
-Framebuffer base
-Framebuffer size
-Framebuffer width
-Framebuffer height
-Pixels per scanline
-Framebuffer pixel format
+Memory map address, size, descriptor size and version
+
+Framebuffer base, size, width, height, stride,
+pixel format and channel masks
+
+Kernel image physical base, size and entry address
+
+ACPI RSDP, SMBIOS entry point
+UEFI system table, runtime services, configuration tables
+Firmware vendor and revision, Secure Boot state
+RTC time at boot, 32 bytes of firmware entropy
 ```
+
+Everything except the memory map is collected while Boot Services are still
+available; the memory-map fields are filled in right after `ExitBootServices()`.
 
 The structure is the bootloader-to-kernel interface for information required
 after UEFI Boot Services are no longer available.
@@ -205,6 +219,7 @@ after UEFI Boot Services are no longer available.
 See:
 
 - [Boot Protocol](boot-protocol.md)
+- [Boot Menu](boot-menu.md)
 
 ## Final Memory Map
 

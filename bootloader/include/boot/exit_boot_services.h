@@ -27,6 +27,8 @@
  * MemoryMap receives the final memory-map buffer.
  * MemoryMapSize receives the size of the returned memory map.
  * DescriptorSize receives the size of each memory descriptor.
+ * DescriptorVersion receives the descriptor version reported by
+ * GetMemoryMap (may be NULL).
  *
  * The returned memory map is intended for use after the firmware
  * Boot Services environment has been terminated.
@@ -36,7 +38,8 @@ EFI_STATUS ExitBootServicesAndGetMemoryMap(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_MEMORY_DESCRIPTOR **MemoryMap,
     UINTN *MemoryMapSize,
-    UINTN *DescriptorSize
+    UINTN *DescriptorSize,
+    UINT32 *DescriptorVersion
 );
 
 #endif

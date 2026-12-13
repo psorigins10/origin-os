@@ -9,7 +9,7 @@ The boot path currently follows this sequence:
 1. The UEFI bootloader opens `\\boot\\kernel.elf`, reads it into a temporary buffer, and calls `LoadKernel()`.
 2. The ELF loader validates basic ELF64/x86-64 properties, reserves the kernel's page-aligned physical range, copies each `PT_LOAD` segment to its physical destination, and zero-fills the remainder of each segment.
 3. The bootloader obtains the final UEFI memory map and calls `ExitBootServices()`. It retries if the memory-map key is rejected.
-4. The bootloader fills an `ORIGIN_BOOT_INFO` structure with the boot protocol version, memory-map information, and framebuffer properties.
+4. The bootloader fills an `ORIGIN_BOOT_INFO` structure with the boot protocol version, boot mode, memory-map information, framebuffer properties, kernel placement, and ACPI/SMBIOS/firmware details.
 5. The bootloader calls the ELF entry point through a function pointer declared with the System V ABI. The boot information pointer is therefore passed in `RDI`.
 6. `kernel_entry` disables maskable interrupts, establishes a bootstrap stack, clears `RBP`, and calls `kernel_main`.
 7. `kernel_main` initializes the framebuffer and console, checks the boot magic and protocol major version, displays a welcome/status message, initializes serial output, and halts.
@@ -41,19 +41,20 @@ If `kernel_main` returns, the assembly stub enters a `cli; hlt` loop.
 
 ## 4. Boot information contract
 
-The bootloader and kernel share `include/origin/boot/boot_info.h`. The structure currently contains:
+The bootloader and kernel share `include/origin/boot/boot_info.h`, which describes protocol 0.2. The full field list, flags and compatibility rules are in the [boot protocol](../boot/architecture/boot-protocol.md). In short:
 
 | Field group | Fields | Purpose |
 |---|---|---|
-| Identity/version | `magic`, boot protocol major/minor, bootloader major/minor | Identify the structure and protocol version |
-| Memory map | `memory_map`, `memory_map_size`, `memory_descriptor_size` | Describe the final UEFI memory map |
-| Framebuffer | `fb_base`, `fb_size`, width, height, pixels per scanline, pixel format | Provide graphics-output metadata |
-| Firmware/platform | `acpi_rsdp` | Reserved for the ACPI RSDP address |
-| Boot configuration | `cmdline`, `cmdline_size` | Reserved for a command line |
+| Identity/version | `magic`, protocol and bootloader versions, `struct_size`, `flags` | Identify the structure and say which data is valid |
+| Boot choice | `boot_mode`, `cmdline`, `cmdline_size` | Normal or debug boot, plus the same decision as text |
+| Memory map | `memory_map`, `memory_map_size`, `memory_descriptor_size`, `memory_descriptor_version` | Describe the final UEFI memory map |
+| Framebuffer | `fb_*` including channel masks | Graphics-output metadata |
+| Kernel image | `kernel_phys_base`, `kernel_phys_size`, `kernel_entry` | Where the kernel was loaded |
+| Firmware/platform | `acpi_rsdp`, `smbios_entry`, `efi_*`, `firmware_*`, `boot_time_*`, `rng_seed` | ACPI/SMBIOS tables, UEFI tables, firmware identity, RTC time, entropy |
 
-The current bootloader fills the protocol identity, memory-map, and framebuffer fields. The ACPI RSDP and command-line fields exist in the structure but are not populated in the inspected handoff code; treat them as unavailable until their initialization is implemented.
+The kernel checks the magic value and the major version, and reads the 0.2 fields only when `boot_protocol_minor >= 2` and `struct_size` covers them, so a 0.1 bootloader still works. It logs the extended information under the `boot` log component.
 
-The boot protocol currently defines major version `0` and minor version `1`. The kernel checks the magic value and major version. It does not currently reject a different minor version.
+`boot_mode` selects what happens after initialization: in debug mode the kernel prints the whole kernel log to the screen and COM1, streams new lines, and starts the developer terminal. In normal mode it is meant to start the graphical shell; until that exists it prints a notice and starts the terminal.
 
 ## 5. Current C initialization order
 

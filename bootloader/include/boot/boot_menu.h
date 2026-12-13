@@ -34,7 +34,8 @@ typedef enum {
     BOOT_ENTRY_FIRMWARE,
     BOOT_ENTRY_REBOOT,
     BOOT_ENTRY_SHUTDOWN,
-    BOOT_ENTRY_FIRMWARE_SETTINGS
+    BOOT_ENTRY_FIRMWARE_SETTINGS,
+    BOOT_ENTRY_ORIGIN_DEBUG
 } BOOT_ENTRY_TYPE;
 
 /*
@@ -84,5 +85,17 @@ EFI_STATUS BootMenuRun(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop
 );
+
+/*
+ * Return the boot mode chosen in the menu.
+ *
+ * The value is meaningful after BootMenuRun() returned EFI_SUCCESS:
+ *
+ *   0 = ORIGIN_BOOT_MODE_NORMAL  "Boot ORIGIN OS"
+ *   1 = ORIGIN_BOOT_MODE_DEBUG   "Boot ORIGIN OS - Debug Mode"
+ *
+ * It matches the ORIGIN_BOOT_MODE_* values of the kernel boot protocol.
+ */
+UINT32 BootMenuGetBootMode(void);
 
 #endif

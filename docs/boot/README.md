@@ -7,6 +7,7 @@ sequence, kernel handoff protocol, build system, and testing workflow.
 
 - [Boot Process](architecture/boot-process.md)
 - [Boot Protocol](architecture/boot-protocol.md)
+- [Boot Menu](architecture/boot-menu.md)
 
 ## Development
 

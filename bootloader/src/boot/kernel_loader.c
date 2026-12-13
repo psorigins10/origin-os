@@ -56,7 +56,9 @@ static EFI_GUID SimpleFileSystemProtocolGuid = {
 EFI_STATUS KernelLoadFromBootDevice(
     EFI_HANDLE ImageHandle,
     EFI_SYSTEM_TABLE *SystemTable,
-    UINT64 *KernelEntryPoint
+    UINT64 *KernelEntryPoint,
+    UINT64 *KernelPhysBase,
+    UINT64 *KernelPhysSize
 )
 {
     if (SystemTable == NULL || SystemTable->BootServices == NULL ||
@@ -65,6 +67,14 @@ EFI_STATUS KernelLoadFromBootDevice(
     }
 
     *KernelEntryPoint = 0;
+
+    if (KernelPhysBase != NULL) {
+        *KernelPhysBase = 0;
+    }
+
+    if (KernelPhysSize != NULL) {
+        *KernelPhysSize = 0;
+    }
 
     EFI_STATUS Status;
     EFI_LOADED_IMAGE_PROTOCOL *LoadedImage = NULL;
@@ -242,11 +252,13 @@ EFI_STATUS KernelLoadFromBootDevice(
      * The loader validates and loads its ELF segments and returns
      * the kernel entry point on success.
      */
-    Status = LoadKernel(
+    Status = LoadKernelImage(
         SystemTable,
         KernelBuffer,
         TotalRead,
-        KernelEntryPoint
+        KernelEntryPoint,
+        KernelPhysBase,
+        KernelPhysSize
     );
 
     /*

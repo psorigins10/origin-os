@@ -39,7 +39,8 @@ EFI_STATUS ExitBootServicesAndGetMemoryMap(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_MEMORY_DESCRIPTOR **MemoryMap,
     UINTN *MemoryMapSize,
-    UINTN *DescriptorSize
+    UINTN *DescriptorSize,
+    UINT32 *DescriptorVersion
 )
 {
     if (SystemTable == NULL || SystemTable->BootServices == NULL ||
@@ -50,6 +51,10 @@ EFI_STATUS ExitBootServicesAndGetMemoryMap(
     *MemoryMap = NULL;
     *MemoryMapSize = 0;
     *DescriptorSize = 0;
+
+    if (DescriptorVersion != NULL) {
+        *DescriptorVersion = 0;
+    }
 
     EFI_BOOT_SERVICES *BS = SystemTable->BootServices;
     UINTN Capacity = 0;
@@ -64,14 +69,14 @@ EFI_STATUS ExitBootServicesAndGetMemoryMap(
     UINTN RequiredSize = 0;
     UINTN MapKey = 0;
     UINTN LocalDescriptorSize = 0;
-    UINT32 DescriptorVersion = 0;
+    UINT32 LocalDescriptorVersion = 0;
 
     EFI_STATUS Status = BS->GetMemoryMap(
         &RequiredSize,
         NULL,
         &MapKey,
         &LocalDescriptorSize,
-        &DescriptorVersion
+        &LocalDescriptorVersion
     );
 
     if (Status != EFI_BUFFER_TOO_SMALL || LocalDescriptorSize == 0) {
@@ -111,7 +116,7 @@ EFI_STATUS ExitBootServicesAndGetMemoryMap(
             Buffer,
             &MapKey,
             &LocalDescriptorSize,
-            &DescriptorVersion
+            &LocalDescriptorVersion
         );
 
         if (Status == EFI_BUFFER_TOO_SMALL) {
@@ -161,6 +166,10 @@ EFI_STATUS ExitBootServicesAndGetMemoryMap(
             *MemoryMap = Buffer;
             *MemoryMapSize = ActualSize;
             *DescriptorSize = LocalDescriptorSize;
+
+            if (DescriptorVersion != NULL) {
+                *DescriptorVersion = LocalDescriptorVersion;
+            }
 
             return EFI_SUCCESS;
         }

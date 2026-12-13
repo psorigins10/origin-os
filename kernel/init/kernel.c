@@ -106,6 +106,18 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
         boot_error_early("Unsupported boot protocol version");
 
     /*
+     * Fields appended in protocol 0.2 exist only when the bootloader
+     * reports a new enough minor version and a structure large enough
+     * to hold them. Older bootloaders keep working, without them.
+     */
+    const bool boot_v02 =
+        BootInfo->boot_protocol_minor >= 2 &&
+        BootInfo->struct_size >= ORIGIN_BOOT_INFO_SIZE_V0_2;
+
+    const bool debug_boot =
+        boot_v02 && BootInfo->boot_mode == ORIGIN_BOOT_MODE_DEBUG;
+
+    /*
      * Bring up the framebuffer console before anything else so that
      * the shell and early diagnostics can reach the screen. The screen is
      * cleared exactly once, here, and never again: clearing later would
@@ -141,6 +153,67 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     }
 
     KLOG_INFO(SERIAL, "COM1 initialized (115200 8N1)");
+
+    if (boot_v02)
+    {
+        KLOG_INFO(BOOT, "%s %u.%u, boot protocol %u.%u, mode %s",
+                  BootInfo->bootloader_name,
+                  (unsigned)BootInfo->bootloader_major,
+                  (unsigned)BootInfo->bootloader_minor,
+                  (unsigned)BootInfo->boot_protocol_major,
+                  (unsigned)BootInfo->boot_protocol_minor,
+                  debug_boot ? "debug" : "normal");
+
+        KLOG_INFO(BOOT, "firmware \"%s\", revision 0x%x, UEFI table 0x%x, "
+                        "secure boot %s",
+                  BootInfo->firmware_vendor,
+                  (unsigned)BootInfo->firmware_revision,
+                  (unsigned)BootInfo->efi_revision,
+                  (BootInfo->flags & ORIGIN_BOOT_FLAG_SECURE_BOOT)
+                      ? "on" : "off");
+
+        KLOG_INFO(BOOT, "kernel image 0x%lx, %lu KiB, entry 0x%lx",
+                  (unsigned long)BootInfo->kernel_phys_base,
+                  (unsigned long)(BootInfo->kernel_phys_size / 1024U),
+                  (unsigned long)BootInfo->kernel_entry);
+
+        if (BootInfo->flags & ORIGIN_BOOT_FLAG_ACPI)
+            KLOG_INFO(BOOT, "ACPI RSDP 0x%lx (%s)",
+                      (unsigned long)BootInfo->acpi_rsdp,
+                      (BootInfo->flags & ORIGIN_BOOT_FLAG_ACPI_XSDT)
+                          ? "ACPI 2.0 or newer, XSDT" : "ACPI 1.0, RSDT");
+        else
+            KLOG_WARN(BOOT, "firmware did not provide an ACPI table");
+
+        if (BootInfo->flags & ORIGIN_BOOT_FLAG_SMBIOS)
+            KLOG_INFO(BOOT, "SMBIOS entry point 0x%lx",
+                      (unsigned long)BootInfo->smbios_entry);
+
+        if (BootInfo->flags & ORIGIN_BOOT_FLAG_RTC)
+            KLOG_INFO(BOOT, "RTC at boot: %u-%u-%u %u:%u:%u",
+                      (unsigned)BootInfo->boot_time_year,
+                      (unsigned)BootInfo->boot_time_month,
+                      (unsigned)BootInfo->boot_time_day,
+                      (unsigned)BootInfo->boot_time_hour,
+                      (unsigned)BootInfo->boot_time_minute,
+                      (unsigned)BootInfo->boot_time_second);
+
+        KLOG_INFO(BOOT, "entropy: %s",
+                  (BootInfo->flags & ORIGIN_BOOT_FLAG_RNG)
+                      ? "32 bytes from the firmware RNG"
+                      : "not provided by the firmware");
+
+        if (BootInfo->cmdline != 0)
+            KLOG_INFO(BOOT, "command line: %s",
+                      (const char *)(uintptr_t)BootInfo->cmdline);
+    }
+    else
+    {
+        KLOG_WARN(BOOT, "bootloader speaks protocol %u.%u: no extended "
+                        "boot information",
+                  (unsigned)BootInfo->boot_protocol_major,
+                  (unsigned)BootInfo->boot_protocol_minor);
+    }
 
     /*
      * Initialize the GDT and TSS before loading the IDT.
@@ -217,6 +290,30 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
                  "kernel logs.\n\n", ORIGIN_COLOR_GRAY);
 
     KLOG_INFO(BOOT, "ORIGIN OS: READY to launch");
+
+    if (debug_boot)
+    {
+        /*
+         * Debug boot: show everything the kernel recorded so far on the
+         * screen and on COM1, and keep streaming new lines as they are
+         * logged. The terminal below is the developer console.
+         */
+        printk_color("DEBUG MODE: developer terminal, verbose kernel log.\n",
+                     ORIGIN_COLOR_YELLOW);
+        origin_log_show(ORIGIN_LOG_ALL, ORIGIN_LOG_SINK_BOTH,
+                        ORIGIN_LOG_TRACE, 0);
+        origin_log_watch(ORIGIN_LOG_ALL, ORIGIN_LOG_SINK_BOTH);
+        printk("\n");
+    }
+    else if (boot_v02)
+    {
+        /*
+         * Normal boot is meant to start the graphical shell. It does not
+         * exist yet, so the developer terminal is used until it does.
+         */
+        printk_color("The ORIGIN OS desktop is not installed yet; "
+                     "starting the terminal.\n", ORIGIN_COLOR_GRAY);
+    }
 
     /* Start the command line and paint everything before interrupts. */
     shell_init();

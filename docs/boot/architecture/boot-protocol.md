@@ -1,348 +1,227 @@
 # ORIGIN Boot Protocol
 
-The ORIGIN boot protocol defines the interface between the UEFI bootloader
-and the ORIGIN kernel.
+The ORIGIN boot protocol is the interface between the UEFI bootloader and the
+ORIGIN kernel. The bootloader collects everything the kernel needs from the
+firmware while UEFI Boot Services are still available, then terminates Boot
+Services and jumps to the kernel entry point.
 
-The bootloader prepares the information required by the kernel before
-terminating UEFI Boot Services and transfers control to the kernel entry
-point.
+The shared definition lives in `include/origin/boot/boot_info.h`. The
+bootloader and the kernel include the same file.
 
-## Boot Information Structure
+## Versions
 
-The bootloader passes a pointer to:
+```text
+Protocol  0.2   (ORIGIN_BOOT_PROTOCOL_MAJOR / _MINOR)
+Bootloader 0.2  (ORIGIN_BOOTLOADER_MAJOR / _MINOR)
+```
+
+| Protocol | Added |
+|---|---|
+| 0.1 | magic, versions, memory map, framebuffer, ACPI RSDP, command line |
+| 0.2 | `struct_size`, `flags`, boot mode, framebuffer masks, kernel image placement, UEFI tables, SMBIOS, firmware identity, RTC time, entropy |
+
+Compatibility rules:
+
+- The **major** number changes when an existing field changes meaning or
+  position. A kernel rejects a major number it does not know.
+- The **minor** number changes when fields are **appended**. The 0.1 fields
+  never move.
+- A kernel reads an appended field only when `boot_protocol_minor` is high
+  enough **and** `struct_size` covers it. The kernel in this repository does
+  this with `ORIGIN_BOOT_INFO_SIZE_V0_2`.
+
+A kernel that only knows protocol 0.1 keeps working with a 0.2 bootloader, and
+a 0.2 kernel keeps working (with less information) with a 0.1 bootloader.
+
+## Structure
+
+`ORIGIN_BOOT_INFO` is 336 bytes. Every field is naturally aligned and the
+bootloader zeroes the whole structure before filling it, so padding and unset
+fields are always zero.
+
+```text
+offset  field
+------  ------------------------------------------------------------
+  0     magic                       0x4F524947494E424F ("ORIGINBO")
+  8     boot_protocol_major/minor   uint16 x2
+ 12     bootloader_major/minor      uint16 x2
+ 16     memory_map                  address of the final UEFI memory map
+ 24     memory_map_size             bytes
+ 32     memory_descriptor_size      bytes, use as the stride
+ 40     fb_base, fb_size
+ 56     fb_width, fb_height, fb_pixels_per_scanline, fb_pixel_format
+ 72     acpi_rsdp
+ 80     cmdline, cmdline_size
+------  protocol 0.2 starts here ------------------------------------
+ 96     struct_size, flags, boot_mode, memory_descriptor_version
+112     fb_red_mask, fb_green_mask, fb_blue_mask, fb_reserved_mask
+128     kernel_phys_base, kernel_phys_size, kernel_entry
+152     efi_system_table, efi_runtime_services
+168     efi_config_tables, efi_config_table_count
+184     smbios_entry
+192     efi_revision, firmware_revision
+200     boot_time_year/month/day/hour/minute/second
+208     rng_seed[32]
+240     bootloader_name[32]
+272     firmware_vendor[64]
+```
+
+The layout is enforced at build time with `_Static_assert` checks in the
+header. The bootloader (MinGW) and the kernel (ELF) use different compilers, so
+any drift fails the build instead of producing a wrong value at run time.
+
+## Flags
+
+`flags` tells the kernel which information is valid. A clear bit means the
+firmware did not provide it.
+
+| Flag | Meaning |
+|---|---|
+| `ORIGIN_BOOT_FLAG_UEFI` | Booted through UEFI. |
+| `ORIGIN_BOOT_FLAG_FRAMEBUFFER` | `fb_*` fields describe a usable linear framebuffer. Not set for Blt-only modes. |
+| `ORIGIN_BOOT_FLAG_ACPI` | `acpi_rsdp` is valid. |
+| `ORIGIN_BOOT_FLAG_ACPI_XSDT` | The RSDP is ACPI 2.0 or newer, so an XSDT exists. |
+| `ORIGIN_BOOT_FLAG_SMBIOS` | `smbios_entry` is valid. |
+| `ORIGIN_BOOT_FLAG_SECURE_BOOT` | Secure Boot was enabled. |
+| `ORIGIN_BOOT_FLAG_RNG` | `rng_seed` came from the firmware RNG protocol. |
+| `ORIGIN_BOOT_FLAG_RTC` | `boot_time_*` are valid. |
+| `ORIGIN_BOOT_FLAG_RUNTIME` | `efi_system_table` and `efi_runtime_services` are valid. |
+| `ORIGIN_BOOT_FLAG_DEBUG` | The debug boot mode was selected. |
+
+## Boot mode
+
+`boot_mode` records the choice made in the [boot menu](boot-menu.md):
+
+| Value | Constant | Menu entry |
+|---|---|---|
+| 0 | `ORIGIN_BOOT_MODE_NORMAL` | Boot ORIGIN OS |
+| 1 | `ORIGIN_BOOT_MODE_DEBUG` | Boot ORIGIN OS - Debug Mode |
+
+The command line carries the same decision as text: `boot=normal` or
+`boot=debug`. `cmdline` is a NUL-terminated ASCII string and `cmdline_size`
+includes the NUL.
+
+What the kernel does with it today:
+
+- **Debug:** prints the full kernel log to the screen and COM1, streams new log
+  lines as they are written, and starts the developer terminal.
+- **Normal:** meant to start the graphical shell. The shell does not exist yet,
+  so the kernel prints a one-line notice and starts the terminal.
+
+## Memory map
+
+`memory_map` is the address of the final map obtained for `ExitBootServices()`.
+`memory_map_size` is the valid length in bytes. `memory_descriptor_size` is the
+stride between descriptors; the kernel must use it and must not assume
+`sizeof(EFI_MEMORY_DESCRIPTOR)`. `memory_descriptor_version` is the descriptor
+version UEFI reported with the map.
+
+The boot information structure, the command line and the memory map buffer are
+allocated as `EfiLoaderData`. They show up as loader memory in the map and must
+stay reserved until the kernel has copied what it needs.
+
+The `MapKey` is not part of the structure. It is only needed by the bootloader
+to terminate Boot Services.
+
+## Framebuffer
+
+`fb_base` and `fb_size` describe the linear framebuffer from the Graphics
+Output Protocol. `fb_pixels_per_scanline` is the stride in pixels and can be
+larger than `fb_width`.
+
+`fb_pixel_format`:
+
+| Value | Layout |
+|---|---|
+| 0 | RGBX, 8 bits per channel |
+| 1 | BGRX, 8 bits per channel |
+| 2 | Bit mask: use `fb_red_mask`, `fb_green_mask`, `fb_blue_mask`, `fb_reserved_mask` |
+
+The masks are zero for formats 0 and 1. A Blt-only GOP mode has no linear
+framebuffer; the bootloader leaves `ORIGIN_BOOT_FLAG_FRAMEBUFFER` clear.
+
+## Kernel image
+
+`kernel_phys_base` and `kernel_phys_size` are the page-aligned range the ELF
+loader reserved for the kernel. `kernel_entry` is the address the bootloader
+jumped to. The kernel can use them to mark its own image as used without
+searching the memory map for it.
+
+## Firmware information
+
+| Field | Content |
+|---|---|
+| `acpi_rsdp` | Physical address of the RSDP. The ACPI 2.0 table is preferred over the 1.0 one. |
+| `smbios_entry` | SMBIOS 3.x entry point if present, otherwise the 2.x one. |
+| `efi_system_table`, `efi_runtime_services` | Physical addresses. Runtime services (time, reset, variables) stay available after `ExitBootServices()` once the kernel maps them. |
+| `efi_config_tables`, `efi_config_table_count` | The raw configuration table array, for tables not extracted above. |
+| `efi_revision`, `firmware_revision` | UEFI specification revision and the vendor's firmware revision. |
+| `firmware_vendor` | Vendor name converted to ASCII. Characters outside printable ASCII become `?`. |
+| `boot_time_*` | RTC time when the bootloader started, as reported by the firmware. The time zone is whatever the firmware clock uses. |
+| `bootloader_name` | `ORIGIN BOOT`. |
+
+## Entropy
+
+`rng_seed` holds 32 bytes from `EFI_RNG_PROTOCOL` and `ORIGIN_BOOT_FLAG_RNG` is
+set when the firmware delivered them. If the protocol is missing or fails, the
+seed stays all zero and the flag stays clear. The bootloader never fills the
+seed with a weak substitute, so a set flag is a statement the kernel can rely on.
+
+## Kernel entry contract
+
+The bootloader calls the kernel ELF entry point (`kernel_entry`) through a
+function pointer declared with the System V AMD64 ABI:
 
 ```c
-ORIGIN_BOOT_INFO
+typedef void (__attribute__((sysv_abi)) *KERNEL_ENTRY)(ORIGIN_BOOT_INFO *);
 ```
 
-The current structure is:
-
-```c
-typedef struct {
-    uint64_t memory_map;
-    uint64_t memory_map_size;
-    uint64_t memory_descriptor_size;
-
-    uint64_t fb_base;
-    uint64_t fb_size;
-    uint32_t fb_width;
-    uint32_t fb_height;
-    uint32_t fb_pixels_per_scanline;
-    uint32_t fb_pixel_format;
-} ORIGIN_BOOT_INFO;
-```
-
-The structure contains two groups of boot information:
-
-```text
-ORIGIN_BOOT_INFO
-├── Memory map information
-│   ├── memory_map
-│   ├── memory_map_size
-│   └── memory_descriptor_size
-│
-└── Framebuffer information
-    ├── fb_base
-    ├── fb_size
-    ├── fb_width
-    ├── fb_height
-    ├── fb_pixels_per_scanline
-    └── fb_pixel_format
-```
-
-## Memory Map Fields
-
-### `memory_map`
-
-`memory_map` contains the address of the final UEFI memory map obtained before
-`ExitBootServices()`.
-
-The value is stored as a 64-bit integer in the boot protocol structure.
-
-The map represents the memory state associated with the final
-`ExitBootServices()` transition.
-
-### `memory_map_size`
-
-`memory_map_size` contains the actual size of the final memory map returned by
-`GetMemoryMap()`.
-
-It represents the valid byte range of the memory map beginning at
-`memory_map`.
-
-### `memory_descriptor_size`
-
-`memory_descriptor_size` contains the descriptor size reported by UEFI.
-
-The kernel must use this value when walking the memory map rather than
-assuming that descriptors have a fixed stride based only on
-`sizeof(EFI_MEMORY_DESCRIPTOR)`.
-
-## Framebuffer Fields
-
-### `fb_base`
-
-`fb_base` contains the physical address of the framebuffer provided by the
-UEFI Graphics Output Protocol.
-
-The kernel uses this address as the base of its framebuffer access.
-
-### `fb_size`
-
-`fb_size` contains the framebuffer size reported by the Graphics Output
-Protocol.
-
-### `fb_width`
-
-`fb_width` contains the framebuffer horizontal resolution in pixels.
-
-### `fb_height`
-
-`fb_height` contains the framebuffer vertical resolution in pixels.
-
-### `fb_pixels_per_scanline`
-
-`fb_pixels_per_scanline` contains the number of pixels between the beginning
-of consecutive framebuffer scanlines.
-
-The kernel uses this value when calculating framebuffer offsets.
-
-### `fb_pixel_format`
-
-`fb_pixel_format` contains the pixel format reported by the Graphics Output
-Protocol.
-
-The current definition uses:
-
-```text
-0 = RGB
-1 = BGR
-```
-
-The current kernel output uses white pixels, which have the same byte
-representation for both RGB and BGR formats. General pixel-format handling
-is therefore not yet part of the current kernel framebuffer implementation.
-
-## Kernel Entry Contract
-
-The bootloader transfers control to:
-
-```text
-kernel_entry
-```
-
-The kernel image defines `kernel_entry` as its ELF entry point.
-
-The bootloader invokes the kernel entry point with:
+On entry:
 
 ```text
 RDI = ORIGIN_BOOT_INFO *
+interrupts disabled (cli)
+UEFI Boot Services terminated
 ```
 
-The kernel entry assembly preserves the incoming `RDI` value and calls:
+`kernel_entry` keeps `RDI`, sets up a 16 KiB bootstrap stack, clears `RBP` and
+calls `kernel_main(ORIGIN_BOOT_INFO *)`. The bootloader is built with MinGW
+(Microsoft x64 ABI) and the kernel with the System V ABI, which is why the
+function pointer type carries `sysv_abi`.
 
-```c
-kernel_main(ORIGIN_BOOT_INFO *BootInfo);
-```
-
-The current kernel therefore receives the boot information pointer directly
-through the System V AMD64 calling convention.
-
-## ABI Boundary
-
-The bootloader and kernel are built using different x86-64 calling
-conventions.
-
-The bootloader is compiled with the MinGW x86-64 environment, while the
-kernel uses the System V AMD64 ABI.
-
-The bootloader's kernel entry function pointer is explicitly declared with:
-
-```c
-typedef void (__attribute__((sysv_abi)) *KERNEL_ENTRY)(
-    ORIGIN_BOOT_INFO *
-);
-```
-
-This causes the kernel entry call to use the System V AMD64 calling
-convention.
-
-Under this convention, the first pointer argument is passed in:
+## Order of operations
 
 ```text
-RDI
+boot menu          user picks a mode
+kernel load        \boot\kernel.elf -> physical memory, entry + placement
+BootInfoCreate     framebuffer, ACPI, SMBIOS, firmware, Secure Boot,
+                   RTC, entropy, command line, kernel placement, mode
+GetMemoryMap       final map and map key
+ExitBootServices   Boot Services end here
+memory_map*        filled in right after the exit; no further UEFI calls
+cli
+kernel_entry(RDI = ORIGIN_BOOT_INFO *)
 ```
 
-The kernel entry assembly therefore does not move the argument from `RCX` to
-`RDI`.
+After `ExitBootServices()` succeeds the bootloader performs no further UEFI
+calls and the kernel must not use Boot Services. The system table is passed
+only so Runtime Services can be reached later.
 
-## Kernel Entry Initialization
+## Not provided yet
 
-The current `kernel_entry` performs the following initialization:
+These are not part of protocol 0.2:
 
-```text
-kernel_entry
-    │
-    ├── cli
-    ├── initialize bootstrap stack
-    ├── clear RBP
-    └── call kernel_main
-```
+- An initial ramdisk or boot modules (assets for the future desktop will need
+  this).
+- A higher-half kernel mapping or page tables prepared by the bootloader. The
+  kernel still runs on the firmware's identity mapping.
+- CPU topology, device tree or other platform data beyond ACPI and SMBIOS.
 
-The bootstrap stack is reserved by the kernel entry assembly and is 16 KiB in
-size.
+They would be added as appended fields with a minor version bump.
 
-The incoming `ORIGIN_BOOT_INFO *` value remains available in `RDI` when
-`kernel_main` is called.
+## Contract stability
 
-## UEFI Boundary
-
-The boot protocol is established before the bootloader calls
-`ExitBootServices()`.
-
-The bootloader prepares the boot information while UEFI Boot Services are
-still available.
-
-The transition is:
-
-```text
-UEFI Boot Services
-       │
-       ├── filesystem access
-       ├── kernel loading
-       ├── graphics discovery
-       ├── memory-map acquisition
-       └── ORIGIN_BOOT_INFO construction
-       │
-       ▼
-ExitBootServices()
-       │
-       ▼
-kernel_entry
-       │
-       ▼
-kernel_main(ORIGIN_BOOT_INFO *)
-```
-
-After successful `ExitBootServices()`, the kernel must not depend on UEFI
-Boot Services.
-
-The UEFI System Table and Boot Services table are not passed to the kernel as
-the primary boot interface.
-
-## Memory Map Lifetime
-
-The memory map contained in `ORIGIN_BOOT_INFO` is the final map obtained for
-the `ExitBootServices()` transition.
-
-The bootloader obtains the map and its `MapKey`, calls
-`ExitBootServices()`, and then transfers control to the kernel.
-
-The `MapKey` itself is not part of `ORIGIN_BOOT_INFO` because it is a
-bootloader-side value required to terminate UEFI Boot Services.
-
-After successful termination of Boot Services, the bootloader performs no
-additional UEFI memory-map operations.
-
-## Framebuffer Lifetime
-
-The framebuffer information is discovered through the UEFI Graphics Output
-Protocol before `ExitBootServices()`.
-
-The bootloader copies the relevant framebuffer parameters into
-`ORIGIN_BOOT_INFO` before the kernel handoff.
-
-The kernel uses those values after UEFI Boot Services have been terminated.
-
-The current kernel accesses the framebuffer directly through `fb_base` and
-uses:
-
-```text
-fb_width
-fb_height
-fb_pixels_per_scanline
-```
-
-to determine pixel positions.
-
-## Current Kernel Consumer
-
-The current kernel receives the complete `ORIGIN_BOOT_INFO` structure but
-currently consumes only the framebuffer-related fields.
-
-Its current initialization uses the framebuffer to:
-
-1. Clear the display.
-2. Render the initial ORIGIN OS text.
-3. Enter a halt loop.
-
-The memory-map fields are passed through the boot protocol but are not yet
-consumed by `kernel_main`.
-
-## Protocol Scope
-
-The current boot protocol contains:
-
-- Final UEFI memory map information.
-- Framebuffer information.
-- Kernel entry calling convention.
-
-It currently does not contain:
-
-- A protocol magic value.
-- A protocol version.
-- Feature flags.
-- ACPI information.
-- Firmware configuration-table information.
-- Memory allocator state.
-- CPU topology information.
-- Additional platform-specific boot data.
-
-Those items are not part of the current `ORIGIN_BOOT_INFO` contract.
-
-## Contract Stability
-
-`ORIGIN_BOOT_INFO` is an ABI-level structure shared between the bootloader
-and kernel.
-
-Changes to the structure must be coordinated between both sides of the
-handoff.
-
-In particular, changes to:
-
-- Field order.
-- Field type.
-- Field width.
-- Structure layout.
-
-can change the binary contract between the bootloader and kernel.
-
-The bootloader and kernel must therefore be built against compatible
-definitions of `ORIGIN_BOOT_INFO`.
-
-## Handoff Summary
-
-The current boot contract can be summarized as:
-
-```text
-Bootloader
-    │
-    │ prepares ORIGIN_BOOT_INFO
-    │
-    │ obtains final memory map
-    │
-    │ ExitBootServices()
-    │
-    │ sysv_abi call
-    │
-    ▼
-kernel_entry
-    │
-    │ RDI = ORIGIN_BOOT_INFO *
-    │
-    ▼
-kernel_main
-```
-
-This interface is the current boundary between the UEFI bootloader and the
-ORIGIN kernel.
+`ORIGIN_BOOT_INFO` is an ABI-level structure. Changing a field's order, type or
+width changes the binary contract. Append fields, bump the minor version, add
+the matching `ORIGIN_BOOT_FLAG_*` bit if the data can be absent, and extend the
+`_Static_assert` checks.

@@ -355,6 +355,20 @@ static const FONT_GLYPH Font[] = {
     {L'_', {0x40, 0x40, 0x40, 0x40, 0x40}},
 
     /*
+     * Punctuation used by the boot menu labels.
+     */
+    {L'(', {0x00, 0x1C, 0x22, 0x41, 0x00}},
+    {L')', {0x00, 0x41, 0x22, 0x1C, 0x00}},
+    {L',', {0x00, 0x50, 0x30, 0x00, 0x00}},
+    {L'+', {0x08, 0x08, 0x3E, 0x08, 0x08}},
+    {L'=', {0x14, 0x14, 0x14, 0x14, 0x14}},
+    {L'>', {0x41, 0x22, 0x14, 0x08, 0x00}},
+    {L'<', {0x08, 0x14, 0x22, 0x41, 0x00}},
+    {L'!', {0x00, 0x00, 0x5F, 0x00, 0x00}},
+    {L'\\', {0x02, 0x04, 0x08, 0x10, 0x20}},
+    {L'#', {0x14, 0x7F, 0x14, 0x7F, 0x14}},
+
+    /*
      * Lowercase glyphs used by the ORIGIN boot wordmark.
      */
     {L'b', {0x7F, 0x48, 0x44, 0x44, 0x38}},
@@ -559,4 +573,18 @@ EFI_STATUS GraphicsDrawString(
     }
 
     return EFI_SUCCESS;
+}
+
+/**
+ * Return the five glyph columns used to draw a character.
+ *
+ * Each byte is one column; bit 0 is the top row and bit 6 the bottom
+ * row. Characters without a glyph map to the '?' glyph.
+ *
+ * This lets callers that need their own drawing (clipping, alpha,
+ * letter spacing) share the bootloader font.
+ */
+const UINT8 *GraphicsGlyphColumns(CHAR16 Character)
+{
+    return FindGlyph(Character)->Columns;
 }

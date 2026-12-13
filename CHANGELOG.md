@@ -8,6 +8,24 @@ promise.
 
 ### Added
 
+- New boot menu: a minimal centered design with a short fade-in, a gliding
+  highlight, a per-entry description and a quiet footer. Entries are Boot
+  ORIGIN OS, Boot ORIGIN OS - Debug Mode, Restart, Shutdown, Firmware Setup
+  and discovered boot options. Drawing uses damage regions on top of the
+  existing back buffer and diff flush, animation is driven by a calibrated
+  clock, and the loop sleeps on key/timer events instead of polling. See
+  `docs/boot/architecture/boot-menu.md`.
+- Boot protocol 0.2: `struct_size`, validity `flags`, `boot_mode`, framebuffer
+  channel masks, kernel image placement, memory descriptor version, ACPI
+  revision flag, SMBIOS entry point, UEFI system/runtime/configuration table
+  addresses, firmware vendor and revision, Secure Boot state, RTC time at boot,
+  firmware entropy and a command line. Layout is guarded by `_Static_assert`.
+  See `docs/boot/architecture/boot-protocol.md`.
+- Debug boot mode: the kernel prints the full kernel log to the screen and COM1,
+  streams new lines, and starts the developer terminal.
+- Host test rig for the boot menu and boot information in
+  `tests/boot-menu-host/`.
+
 - In-kernel command line (`help`, `clear`, `log`) driven by the keyboard,
   with Backspace line editing. See `docs/development/kernel-shell.md`.
 - Runtime log inspection: every kernel log line is recorded per component
@@ -33,6 +51,11 @@ promise.
 
 ### Changed
 
+- `BootInfoCreate()`, `KernelLoadFromBootDevice()` and
+  `ExitBootServicesAndGetMemoryMap()` take extra parameters for the boot mode,
+  kernel placement and descriptor version. `LoadKernelImage()` is new;
+  `LoadKernel()` remains as a wrapper. Protocol 0.1 fields did not move.
+- The kernel reads protocol 0.2 fields only when the bootloader reports them.
 - Boot no longer floods the screen: the memory-map dump, mouse reports and
   PIT heartbeat are recorded as logs and shown on request instead of
   being hard-coded. The memory dump is one line per descriptor.

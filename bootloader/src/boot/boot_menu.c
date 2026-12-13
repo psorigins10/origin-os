@@ -13,150 +13,183 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/*
+ * ORIGIN boot menu.
+ *
+ * Design: one centered column. A wordmark, a short list of choices, a
+ * one-line description of the highlighted choice, and a quiet footer.
+ * Motion is limited to a short fade-in, a highlight that glides to the
+ * selected row, and a cross-fade of the description.
+ *
+ * How it stays smooth:
+ *
+ *   - Everything is drawn into a RAM back buffer. A second RAM copy
+ *     (Front) mirrors what is on screen, so a flush writes only the
+ *     pixels that really changed. The framebuffer is never read.
+ *
+ *   - Only the regions that changed are redrawn: the list while it
+ *     animates, the description while it fades. When nothing moves,
+ *     nothing is drawn.
+ *
+ *   - Animation is driven by a real clock (TSC calibrated once against
+ *     Stall), not by counting frames. A slow frame therefore makes the
+ *     next step larger instead of making the motion run late.
+ *
+ *   - The loop sleeps in WaitForEvent on the key event (and the 60 Hz
+ *     frame timer only while something animates). A key press wakes it
+ *     at once; an idle menu uses no CPU.
+ */
+
 #include <boot/boot_menu.h>
 #include <boot/boot_action.h>
 #include <boot/boot_discovery.h>
-#include <input/keyboard.h>
-#include "graphics/graphics.h"
+#include <graphics/graphics.h>
+#include <origin/boot/boot_info.h>
 
-#define UI_FRAME_US        16667   /* frame period (60 FPS)             */
-#define UI_INTRO_FRAMES    0      /* fade-in length, 0 = no intro      */
-#define UI_OUTRO_FRAMES    0       /* fade-out length, 0 = no outro     */
-#define UI_TOAST_FRAMES    180     /* how long a status message stays   */
+/* ------------------------------------------------------------------ */
+/* Tunables                                                            */
+/* ------------------------------------------------------------------ */
 
-#define UI_USE_BACKBUFFER  1       /* 0 = old direct drawing            */
-#define UI_SPHERE_EVERY    2       /* sphere redraw interval (frames);
-                                      set to 1 for full 60 FPS sphere   */
-#define UI_DETAIL_START    70      /* details fade start (0..255)       */
-#define UI_DETAIL_STEP     40      /* details fade speed per frame      */
-#define UI_MAX_DIRTY       24      /* dirty rectangles per frame        */
-#define UI_DEBUG           0      /* top-left overlay: mode + late frames */
+#define UI_VERSION_TEXT    L"ORIGIN BOOT 0.2"
+
+#define UI_FRAME_US        16667     /* frame period (60 Hz)              */
+#define UI_FRAME_MAX_US    50000     /* longest step one frame may take   */
+#define UI_INTRO_US        900000    /* fade-in, everything included      */
+#define UI_OUTRO_US        170000    /* fade-out before leaving the menu  */
+#define UI_STATUS_US       3500000   /* how long a status line stays      */
+
+#define UI_TAU_HIGHLIGHT   55000     /* highlight glide (us, time const.) */
+#define UI_TAU_ROW         60000     /* row brighten / dim                */
+#define UI_TAU_SCROLL      70000     /* list scrolling                    */
+#define UI_TAU_DESC        85000     /* description cross-fade            */
+
+#define UI_MAX_DIRTY       8         /* dirty rectangles per frame        */
 
 #ifndef TPL_CALLBACK
 #define TPL_CALLBACK 8
 #endif
 
-/* UEFI scan codes that are not used by the original menu */
+/* UEFI scan codes not defined by the input header. */
 #define UI_SCAN_HOME       0x05
 #define UI_SCAN_END        0x06
 #define UI_SCAN_PGUP       0x09
 #define UI_SCAN_PGDN       0x0A
 
-static EFI_STATUS UiPollKey(
-    EFI_SYSTEM_TABLE *SystemTable,
-    EFI_INPUT_KEY *Key
-)
+/* ------------------------------------------------------------------ */
+/* Palette: near-black, one accent                                     */
+/* ------------------------------------------------------------------ */
+
+#define COL_BG_TOP         0x00101319
+#define COL_BG_BOTTOM      0x00060709
+
+#define COL_TEXT           0x00F3F5F9
+#define COL_MUTED          0x00868EA0
+#define COL_DIM            0x00535B6D
+#define COL_RULE           0x001C212B
+
+#define COL_ROW_FILL       0x00171B25
+#define COL_ROW_BORDER     0x00262C3B
+
+#define COL_ACCENT         0x007C93FF
+
+#define COL_OK             0x0072E0A6
+#define COL_WARN           0x00F5C451
+#define COL_ERR            0x00F47A7A
+
+/* ------------------------------------------------------------------ */
+/* Types                                                               */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+    UINT32 X0, Y0, X1, Y1;          /* half-open: [X0,X1) x [Y0,Y1) */
+} UI_RECT;
+
+typedef struct {
+    UINT32 S;                       /* base glyph scale (1..8)           */
+    UINT32 SmallS;                  /* footer scale                      */
+    UINT32 DescS;                   /* description scale                 */
+    UINT32 W, H;
+
+    UINT32 CenterX;
+
+    UINT32 WordY, WordS, WordTrack; /* wordmark                          */
+    UINT32 SubY;                    /* "BOOT MANAGER"                    */
+
+    UINT32 ListX, ListW, ListTop, ListH;
+    UINT32 RowH, RowGap, Pitch;
+    UINTN  Visible;
+
+    UINT32 RuleY, RuleH, DescY;
+    UINT32 FootY, FootMargin;
+
+    UI_RECT Word, List, Desc, Foot; /* redraw regions                    */
+} UI_LAYOUT;
+
+typedef struct {
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop;
+    EFI_SYSTEM_TABLE *ST;
+
+    /* Back buffer */
+
+    BOOLEAN Shadow;
+    BOOLEAN ShadowDisabled;
+    BOOLEAN SwapRB;                 /* real framebuffer is RGBX          */
+    UINT32 *Buf;                    /* what we draw into                 */
+    UINT32 *Front;                  /* copy of what is on screen         */
+    UINT32 BufW, BufH;
+
+    UI_RECT Dirty[UI_MAX_DIRTY];
+    UINT32 DirtyCount;
+    UI_RECT Clip;
+
+    UI_LAYOUT L;
+
+    /* Clock */
+
+    BOOLEAN ClockOk;
+    UINT64 TscPerUs;
+    UINT64 TscBase;
+    UINT64 SoftUs;                  /* fallback clock, one tick per frame */
+    UINT64 NowUs;
+    UINT64 LastUs;
+    UINT64 IntroStartUs;
+    BOOLEAN WasIntro;
+    BOOLEAN WasAnimating;
+
+    /* Frame pacing */
+
+    EFI_EVENT PaceEvent;
+
+    /* Animated values. "Q8" means value * 256 (fixed point). */
+
+    UINT32 Master;                  /* 0..255, global brightness         */
+    INT32  Row[BOOT_MENU_MAX_ENTRIES];  /* Q8 0..255: row emphasis       */
+    INT32  HiY, HiYTarget;          /* Q8 pixels, list content space     */
+    INT32  Scroll, ScrollTarget;    /* Q8 pixels, list content space     */
+    INT32  DescA;                   /* Q8 0..255: description opacity    */
+
+    BOOLEAN ListDirty;
+    BOOLEAN DescDirty;
+
+    /* Status line (replaces the description for a few seconds) */
+
+    const CHAR16 *Status;
+    UINT32 StatusColor;
+    UINT64 StatusUntilUs;
+} UI_STATE;
+
+/* Boot mode picked in the menu, read through BootMenuGetBootMode(). */
+
+static UINT32 gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+
+UINT32 BootMenuGetBootMode(void)
 {
-    /* Non-blocking: returns EFI_NOT_READY when no key is waiting. */
-    return SystemTable->ConIn->ReadKeyStroke(
-        SystemTable->ConIn,
-        Key
-    );
+    return gBootMode;
 }
 
-static void UiSleep(
-    EFI_SYSTEM_TABLE *SystemTable,
-    UINTN Microseconds
-)
-{
-    SystemTable->BootServices->Stall(Microseconds);
-}
-
-static EFI_EVENT UiTickEvent = NULL;
-static UINT32 gUiFrames = 0;   /* frames since last debug refresh   */
-static UINT32 gUiLate = 0;     /* frames that missed their tick     */
-
-static void UiTimerStart(EFI_SYSTEM_TABLE *SystemTable)
-{
-    UiTickEvent = NULL;
-
-    if (
-        SystemTable->BootServices->CreateEvent(
-            EVT_TIMER, TPL_CALLBACK, NULL, NULL, &UiTickEvent
-        ) != EFI_SUCCESS
-    ) {
-        UiTickEvent = NULL;
-        return;
-    }
-
-    /* SetTimer uses 100 ns units */
-
-    if (
-        SystemTable->BootServices->SetTimer(
-            UiTickEvent, TimerPeriodic, (UINT64)UI_FRAME_US * 10
-        ) != EFI_SUCCESS
-    ) {
-        SystemTable->BootServices->CloseEvent(UiTickEvent);
-        UiTickEvent = NULL;
-    }
-}
-
-static void UiTimerStop(EFI_SYSTEM_TABLE *SystemTable)
-{
-    if (UiTickEvent != NULL) {
-        SystemTable->BootServices->SetTimer(UiTickEvent, TimerCancel, 0);
-        SystemTable->BootServices->CloseEvent(UiTickEvent);
-        UiTickEvent = NULL;
-    }
-}
-
-/* Waits for the next frame tick (falls back to a plain sleep) */
-
-static void UiWaitFrame(EFI_SYSTEM_TABLE *SystemTable)
-{
-    if (UiTickEvent == NULL) {
-        UiSleep(SystemTable, UI_FRAME_US);
-        return;
-    }
-
-    UINT32 Guard = 0;
-
-    gUiFrames++;
-
-    if (SystemTable->BootServices->CheckEvent(UiTickEvent) == EFI_SUCCESS) {
-        gUiLate++;      /* frame took longer than one tick */
-        return;
-    }
-
-    while (
-        SystemTable->BootServices->CheckEvent(UiTickEvent) == EFI_NOT_READY
-    ) {
-        SystemTable->BootServices->Stall(250);
-
-        if (++Guard > 200) {
-            break;
-        }
-    }
-}
-
-#define COL_BG_TOP         0x000B1020
-#define COL_BG_BOTTOM      0x00040710
-
-#define COL_CARD           0x000F1626
-#define COL_CARD_BORDER    0x00222E4A
-#define COL_STAGE          0x00080C17
-#define COL_STAGE_BORDER   0x00182139
-
-#define COL_PILL_FILL      0x001A2654
-#define COL_PILL_BORDER    0x00324DD0
-#define COL_KEY_FILL       0x00182034
-#define COL_KEY_BORDER     0x002C3856
-
-#define COL_ACCENT         0x003B5BFA
-#define COL_ACCENT_LIGHT   0x006C8CFF
-#define COL_ACCENT_DIM     0x00243A99
-#define COL_VIOLET         0x008B5CF6
-#define COL_TEAL           0x0025C4A5
-
-#define COL_WHITE          0x00FFFFFF
-#define COL_TEXT           0x00F1F5F9
-#define COL_MUTED          0x009AA8BD
-#define COL_DIM            0x00586783
-
-#define COL_OK             0x0034D399
-#define COL_WARN           0x00FBBF24
-#define COL_ERR            0x00F87171
-#define COL_INFO           0x006C8CFF
+/* ------------------------------------------------------------------ */
+/* Small helpers                                                       */
+/* ------------------------------------------------------------------ */
 
 static UINTN GetStringLength(const CHAR16 *Text)
 {
@@ -171,72 +204,6 @@ static UINTN GetStringLength(const CHAR16 *Text)
     }
 
     return Length;
-}
-
-/* Draw text without allowing it to exceed a given width. */
-
-static EFI_STATUS DrawTextClipped(
-    EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop,
-    UINT32 X,
-    UINT32 Y,
-    const CHAR16 *Text,
-    UINT32 MaxWidth,
-    UINT32 Color,
-    UINT32 Scale
-)
-{
-    if (Text == NULL || Scale == 0) {
-        return EFI_INVALID_PARAMETER;
-    }
-
-    UINTN MaxChars = MaxWidth / (6 * Scale);
-
-    if (MaxChars == 0) {
-        return EFI_SUCCESS;
-    }
-
-    if (MaxChars > 127) {
-        MaxChars = 127;
-    }
-
-    CHAR16 Buffer[128];
-
-    UINTN Length = GetStringLength(Text);
-    UINTN Copy = Length;
-    BOOLEAN Dots = FALSE;
-
-    if (Length > MaxChars) {
-        if (MaxChars > 3) {
-            Copy = MaxChars - 3;
-            Dots = TRUE;
-        }
-        else {
-            Copy = MaxChars;
-        }
-    }
-
-    for (UINTN i = 0; i < Copy; i++) {
-        Buffer[i] = Text[i];
-    }
-
-    Length = Copy;
-
-    if (Dots) {
-        Buffer[Length++] = L'.';
-        Buffer[Length++] = L'.';
-        Buffer[Length++] = L'.';
-    }
-
-    Buffer[Length] = L'\0';
-
-    return GraphicsDrawString(
-        Gop,
-        X,
-        Y,
-        Buffer,
-        Color,
-        Scale
-    );
 }
 
 static void AddMenuEntry(
@@ -293,25 +260,22 @@ static UINT32 UiISqrt(UINT32 N)
     return Result;
 }
 
-/* Sine approximation: phase 0..255 is one turn, result -256..256 */
+/* The project type set has no signed 64-bit type. */
 
-static INT32 UiSin(UINT32 Phase)
-{
-    UINT32 P = Phase & 255;
+typedef long long UI_I64;
 
-    if (P < 128) {
-        return (INT32)(P * (128 - P)) / 16;
-    }
-
-    P -= 128;
-
-    return -((INT32)(P * (128 - P)) / 16);
-}
-
-/* Blend A -> B, T = 0..255 (0 gives A, 255 gives B) */
+/* Blend A -> B, T = 0..255 (0 gives A, 255 gives B). */
 
 static UINT32 UiBlend(UINT32 A, UINT32 B, UINT32 T)
 {
+    if (T == 0) {
+        return A;
+    }
+
+    if (T >= 255) {
+        return B;
+    }
+
     UINT32 Ar = (A >> 16) & 0xFF;
     UINT32 Ag = (A >> 8) & 0xFF;
     UINT32 Ab = A & 0xFF;
@@ -327,107 +291,229 @@ static UINT32 UiBlend(UINT32 A, UINT32 B, UINT32 T)
     return (R << 16) | (G << 8) | Bl;
 }
 
-/* Cyclic gradient used by the sphere, phase 0..255 */
+/* Cubic ease-out, T and result 0..255. */
 
-static UINT32 UiPalette(UINT32 Phase)
+static UINT32 UiEaseOut(UINT32 T)
 {
-    static const UINT32 Stops[5] = {
-        0x003B5BFA,
-        0x00634FE0,
-        0x008B5CF6,
-        0x0022B8E8,
-        0x0025C4A5
-    };
+    if (T >= 255) {
+        return 255;
+    }
 
-    UINT32 P = (Phase & 255) * 5;
-    UINT32 Seg = P >> 8;
-    UINT32 Frac = P & 255;
+    UINT32 I = 255 - T;
 
-    return UiBlend(Stops[Seg], Stops[(Seg + 1) % 5], Frac);
+    return 255 - (((I * I) / 255) * I) / 255;
 }
 
-typedef struct {
-    UINT32 Scale;
-    UINT32 ScreenW;
-    UINT32 ScreenH;
+/*
+ * Move Cur toward Target with an exponential ease. Dt and Tau are in
+ * microseconds; Dt / (Dt + Tau) is a cheap stand-in for 1 - e^(-Dt/Tau)
+ * that never overshoots, whatever the frame time. Values are Q8.
+ */
+static INT32 UiApproach(INT32 Cur, INT32 Target, UINT32 DtUs, UINT32 TauUs)
+{
+    INT32 Diff = Target - Cur;
 
-    UINT32 PanelX, PanelY, PanelW, PanelH, PanelR;
-    UINT32 Pad;
-    UINT32 LeftW;
+    if (Diff == 0) {
+        return Cur;
+    }
 
-    UINT32 StageX, StageY, StageW, StageH;
+    INT32 Abs = Diff < 0 ? -Diff : Diff;
 
-    UINT32 HeaderY;
-    UINT32 LineY, LineH;
-    UINT32 ShowCounter;
+    /* Closer than about 1/10 pixel: finish. */
+    if (Abs <= 24) {
+        return Target;
+    }
 
-    UINT32 ListX, ListW, ListTop, ListBottom;
-    UINT32 RowH, RowGap, Pitch;
-    UINTN  VisibleRows;
+    UI_I64 K = ((UI_I64)DtUs * 256) / ((UI_I64)DtUs + (UI_I64)TauUs);
+    INT32 Step = (INT32)(((UI_I64)Diff * K) / 256);
 
-    UINT32 FooterY;
+    if (Step == 0) {
+        Step = Diff > 0 ? 1 : -1;
+    }
 
-    UINT32 TitleY, SubtitleY, TaglineY, TaglineX, PulseX;
+    return Cur + Step;
+}
 
-    UINT32 DetX, DetY, DetW, DetH;
-    UINT32 ToastX, ToastY, ToastW, ToastH;
+/* ------------------------------------------------------------------ */
+/* Clock                                                               */
+/* ------------------------------------------------------------------ */
 
-    UINT32 SphereCX, SphereCY, SphereR;
-    UINT32 SphereStep, SphereSlices;
-    UINT32 SphereBoxX, SphereBoxW;
-} UI_LAYOUT;
+#ifdef ORIGIN_UI_HOST_TEST
+extern UINT64 UiHostNowUs(void);
+#endif
 
-typedef struct {
-    UINT32 X0, Y0, X1, Y1;
-} UI_RECT;
+#ifndef ORIGIN_UI_HOST_TEST
+static UINT64 UiReadTsc(void)
+{
+    UINT32 Lo;
+    UINT32 Hi;
 
-typedef struct {
-    EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop;      /* the real screen            */
-    EFI_GRAPHICS_OUTPUT_PROTOCOL *Target;   /* where drawing goes         */
-    EFI_SYSTEM_TABLE *ST;
+    __asm__ volatile ("rdtsc" : "=a"(Lo), "=d"(Hi));
 
-    /* back buffer */
+    return ((UINT64)Hi << 32) | Lo;
+}
+#endif
 
-    BOOLEAN Shadow;                         /* back buffer active         */
-    BOOLEAN ShadowDisabled;                 /* self-test failed           */
-    BOOLEAN SwapRB;                         /* real fb is RGBX            */
-    UINT32 *Buf;
-    UINT32 *Front;          /* copy of what is on the real screen */
-    UINT32 BufW, BufH;
+/*
+ * Calibrate the TSC against the firmware Stall() timer. If the result
+ * looks wrong (no TSC, or a clock outside 100 MHz .. 10 GHz) the menu
+ * falls back to counting one fixed step per frame.
+ */
+static void UiClockInit(UI_STATE *U)
+{
+#ifdef ORIGIN_UI_HOST_TEST
+    U->ClockOk = TRUE;
+    U->TscPerUs = 1;
+    U->TscBase = 0;
+#else
+    U->ClockOk = FALSE;
+    U->TscPerUs = 0;
 
-    EFI_GRAPHICS_OUTPUT_PROTOCOL ShadowGop;
-    EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE ShadowMode;
-    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION ShadowInfo;
+    UINT64 T0 = UiReadTsc();
+    U->ST->BootServices->Stall(10000);
+    UINT64 T1 = UiReadTsc();
 
-    UI_RECT Dirty[UI_MAX_DIRTY];
-    UINT32 DirtyCount;
+    if (T1 > T0) {
+        UINT64 PerUs = (T1 - T0) / 10000;
 
-    UI_LAYOUT L;
+        if (PerUs >= 100 && PerUs <= 10000) {
+            U->TscPerUs = PerUs;
+            U->ClockOk = TRUE;
+        }
+    }
 
-    UINT32 Fade;            /* 0..255, global brightness          */
-    UINT32 Frame;           /* animation clock                    */
+    U->TscBase = UiReadTsc();
+#endif
 
-    UINTN  FirstVisible;    /* first visible list entry           */
-    INT32  PillY;           /* current pill position (pixels)     */
-    INT32  PillTarget;      /* where the pill is heading          */
+    U->SoftUs = 0;
+    U->NowUs = 0;
+    U->LastUs = 0;
+}
 
-    UINT32 DetailFade;      /* 0..255, details panel fade-in      */
+static UINT64 UiClockRead(UI_STATE *U)
+{
+#ifdef ORIGIN_UI_HOST_TEST
+    (void)U;
+    return UiHostNowUs();
+#else
+    if (U->ClockOk) {
+        return (UiReadTsc() - U->TscBase) / U->TscPerUs;
+    }
 
-    const CHAR16 *Message;  /* status toast, NULL = none          */
-    UINT32 MessageColor;
-    UINT32 MessageTimer;
-} UI_STATE;
+    U->SoftUs += UI_FRAME_US;
 
-static UINT32 *gShBuf = NULL;
-static UINTN gShW = 0;
-static UINTN gShH = 0;
+    return U->SoftUs;
+#endif
+}
+
+static void UiClockUpdate(UI_STATE *U)
+{
+    U->NowUs = UiClockRead(U);
+}
+
+/* ------------------------------------------------------------------ */
+/* Frame pacing and input                                              */
+/* ------------------------------------------------------------------ */
+
+static void UiTimerStart(UI_STATE *U)
+{
+    U->PaceEvent = NULL;
+
+    EFI_BOOT_SERVICES *BS = U->ST->BootServices;
+
+    if (
+        BS->CreateEvent(
+            EVT_TIMER, TPL_CALLBACK, NULL, NULL, &U->PaceEvent
+        ) != EFI_SUCCESS
+    ) {
+        U->PaceEvent = NULL;
+        return;
+    }
+
+    /* SetTimer uses 100 ns units. */
+
+    if (
+        BS->SetTimer(
+            U->PaceEvent, TimerPeriodic, (UINT64)UI_FRAME_US * 10
+        ) != EFI_SUCCESS
+    ) {
+        BS->CloseEvent(U->PaceEvent);
+        U->PaceEvent = NULL;
+    }
+}
+
+static void UiTimerStop(UI_STATE *U)
+{
+    if (U->PaceEvent != NULL) {
+        U->ST->BootServices->SetTimer(U->PaceEvent, TimerCancel, 0);
+        U->ST->BootServices->CloseEvent(U->PaceEvent);
+        U->PaceEvent = NULL;
+    }
+}
+
+/*
+ * Sleep until the next frame (while animating) or until a key arrives.
+ *
+ * Idle: only the key event is waited on, so the CPU sleeps and a key
+ * press is handled the moment the firmware reports it.
+ */
+static void UiWait(UI_STATE *U, BOOLEAN Animating)
+{
+    EFI_BOOT_SERVICES *BS = U->ST->BootServices;
+    EFI_EVENT Events[2];
+    UINTN Count = 0;
+    UINTN Index = 0;
+
+    EFI_EVENT KeyEvent = U->ST->ConIn != NULL
+        ? U->ST->ConIn->WaitForKey
+        : NULL;
+
+    if (Animating) {
+
+        if (U->PaceEvent == NULL) {
+            /* No timer available: sleep a little and poll. */
+            BS->Stall(UI_FRAME_US / 2);
+            return;
+        }
+
+        Events[Count++] = U->PaceEvent;
+    }
+
+    if (KeyEvent != NULL) {
+        Events[Count++] = KeyEvent;
+    }
+
+    if (Count == 0) {
+        BS->Stall(8000);
+        return;
+    }
+
+    (void)BS->WaitForEvent(Count, Events, &Index);
+}
+
+static EFI_STATUS UiPollKey(UI_STATE *U, EFI_INPUT_KEY *Key)
+{
+    /* Non-blocking: returns EFI_NOT_READY when no key is waiting. */
+
+    return U->ST->ConIn->ReadKeyStroke(U->ST->ConIn, Key);
+}
+
+static void UiDrainKeys(UI_STATE *U)
+{
+    EFI_INPUT_KEY Key;
+    UINT32 Count = 0;
+
+    while (Count < 64 && UiPollKey(U, &Key) == EFI_SUCCESS) {
+        Count++;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Back buffer                                                         */
+/* ------------------------------------------------------------------ */
 
 static void UiShadowFree(UI_STATE *U)
 {
-    gShBuf = NULL;
-    gShW = 0;
-    gShH = 0;
-
     if (U->Buf != NULL) {
         U->ST->BootServices->FreePool(U->Buf);
         U->Buf = NULL;
@@ -441,84 +527,35 @@ static void UiShadowFree(UI_STATE *U)
     U->BufW = 0;
     U->BufH = 0;
     U->Shadow = FALSE;
-    U->Target = U->Gop;
-}
-
-static void UiShadowZero(UI_STATE *U, UINT32 Size)
-{
-    for (UINT32 y = 0; y < Size; y++) {
-        for (UINT32 x = 0; x < Size; x++) {
-            U->Buf[(UINTN)y * U->BufW + x] = 0;
-        }
-    }
-}
-
-/* Checks that the graphics library really renders into the
-   back buffer (both fills and text). */
-
-static BOOLEAN UiShadowSelfTest(UI_STATE *U)
-{
-    UiShadowZero(U, 8);
-
-    GraphicsFillRect(&U->ShadowGop, 0, 0, 4, 4, 0x00123456);
-
-    if (
-        (U->Buf[0] & 0x00FFFFFF) != 0x00123456 ||
-        (U->Buf[3 * (UINTN)U->BufW + 3] & 0x00FFFFFF) != 0x00123456
-    ) {
-        return FALSE;
-    }
-
-    UiShadowZero(U, 8);
-
-    GraphicsDrawString(&U->ShadowGop, 0, 0, L"#", 0x00FFFFFF, 1);
-
-    BOOLEAN Any = FALSE;
-
-    for (UINT32 y = 0; y < 8 && !Any; y++) {
-        for (UINT32 x = 0; x < 8; x++) {
-            if ((U->Buf[(UINTN)y * U->BufW + x] & 0x00FFFFFF) != 0) {
-                Any = TRUE;
-                break;
-            }
-        }
-    }
-
-    UiShadowZero(U, 8);
-
-    return Any;
 }
 
 static void UiShadowInit(UI_STATE *U)
 {
     U->Shadow = FALSE;
-    U->Target = U->Gop;
     U->DirtyCount = 0;
-
-#if UI_USE_BACKBUFFER
 
     if (U->ShadowDisabled) {
         return;
     }
 
-    {
-        UINT32 Fmt = (UINT32)U->Gop->Mode->Info->PixelFormat;
+    UINT32 Fmt = (UINT32)U->Gop->Mode->Info->PixelFormat;
 
-        /* 0 = RGBX, 1 = BGRX. Anything else: stay in direct mode */
+    /* 0 = RGBX, 1 = BGRX. Anything else: stay in direct mode. */
 
-        if (
-            (Fmt != 0 && Fmt != 1) ||
-            U->Gop->Mode->FrameBufferBase == 0
-        ) {
-            U->ShadowDisabled = TRUE;
-            return;
-        }
-
-        U->SwapRB = (Fmt == 0);
+    if (
+        (Fmt != 0 && Fmt != 1) ||
+        U->Gop->Mode->FrameBufferBase == 0
+    ) {
+        U->ShadowDisabled = TRUE;
+        return;
     }
+
+    U->SwapRB = (Fmt == 0);
 
     UINT32 W = U->Gop->Mode->Info->HorizontalResolution;
     UINT32 H = U->Gop->Mode->Info->VerticalResolution;
+
+    /* The mode may have changed while another application ran. */
 
     if (U->Buf != NULL && (U->BufW != W || U->BufH != H)) {
         UiShadowFree(U);
@@ -530,11 +567,8 @@ static void UiShadowInit(UI_STATE *U)
 
         if (
             U->ST->BootServices->AllocatePool(
-                EfiBootServicesData,
-                (UINTN)W * (UINTN)H * 4,
-                &Memory
-            ) != EFI_SUCCESS ||
-            Memory == NULL
+                EfiBootServicesData, (UINTN)W * H * 4, &Memory
+            ) != EFI_SUCCESS || Memory == NULL
         ) {
             U->ShadowDisabled = TRUE;
             return;
@@ -548,11 +582,8 @@ static void UiShadowInit(UI_STATE *U)
 
         if (
             U->ST->BootServices->AllocatePool(
-                EfiBootServicesData,
-                (UINTN)W * (UINTN)H * 4,
-                &Memory
-            ) != EFI_SUCCESS ||
-            Memory == NULL
+                EfiBootServicesData, (UINTN)W * H * 4, &Memory
+            ) != EFI_SUCCESS || Memory == NULL
         ) {
             U->ShadowDisabled = TRUE;
             UiShadowFree(U);
@@ -562,61 +593,20 @@ static void UiShadowInit(UI_STATE *U)
         U->Front = (UINT32 *)Memory;
     }
 
-    /* The screen was just cleared to black: Front mirrors that */
+    /* The screen was just cleared to black: Front mirrors that. */
 
-    {
-        volatile UINT32 *F = (volatile UINT32 *)U->Front;
-        UINTN Count = (UINTN)W * (UINTN)H;
-
-        for (UINTN i = 0; i < Count; i++) {
-            F[i] = 0;
-        }
-    }
-
-    gShBuf = U->Buf;
-    gShW = W;
-    gShH = H;
-
-    /* In-memory GOP description (BGRX, same as BLT pixels) */
-
-    U->ShadowInfo.HorizontalResolution = W;
-    U->ShadowInfo.VerticalResolution = H;
-    U->ShadowInfo.PixelFormat = (__typeof__(U->ShadowInfo.PixelFormat))1; /* BGRX */
-    U->ShadowInfo.PixelsPerScanLine = W;
-
-    U->ShadowMode.MaxMode = 1;
-    U->ShadowMode.Mode = 0;
-    U->ShadowMode.Info = &U->ShadowInfo;
-    U->ShadowMode.SizeOfInfo = sizeof(U->ShadowInfo);
-    U->ShadowMode.FrameBufferBase = (EFI_PHYSICAL_ADDRESS)(UINTN)U->Buf;
-    U->ShadowMode.FrameBufferSize = (UINTN)W * (UINTN)H * 4;
-
-    U->ShadowGop.Mode = &U->ShadowMode;
-
-    if (!UiShadowSelfTest(U)) {
-        U->ShadowDisabled = TRUE;
-        UiShadowFree(U);
-        return;
+    for (UINTN i = 0; i < (UINTN)W * H; i++) {
+        U->Front[i] = 0;
     }
 
     U->Shadow = TRUE;
-    U->Target = &U->ShadowGop;
-
-#endif
 }
 
-static void UiMark(UI_STATE *U, UINT32 X, UINT32 Y, UINT32 W, UINT32 H)
+static void UiMark(UI_STATE *U, UINT32 X0, UINT32 Y0, UINT32 X1, UINT32 Y1)
 {
-    if (!U->Shadow || W == 0 || H == 0) {
+    if (!U->Shadow || X0 >= X1 || Y0 >= Y1) {
         return;
     }
-
-    if (X >= U->BufW || Y >= U->BufH) {
-        return;
-    }
-
-    UINT32 X1 = X + W;
-    UINT32 Y1 = Y + H;
 
     if (X1 > U->BufW) {
         X1 = U->BufW;
@@ -626,20 +616,24 @@ static void UiMark(UI_STATE *U, UINT32 X, UINT32 Y, UINT32 W, UINT32 H)
         Y1 = U->BufH;
     }
 
+    if (X0 >= X1 || Y0 >= Y1) {
+        return;
+    }
+
     /* Already covered by an existing rectangle? */
 
     for (UINT32 i = 0; i < U->DirtyCount; i++) {
 
         UI_RECT *R = &U->Dirty[i];
 
-        if (X >= R->X0 && Y >= R->Y0 && X1 <= R->X1 && Y1 <= R->Y1) {
+        if (X0 >= R->X0 && Y0 >= R->Y0 && X1 <= R->X1 && Y1 <= R->Y1) {
             return;
         }
     }
 
     if (U->DirtyCount >= UI_MAX_DIRTY) {
 
-        /* Too many: collapse everything into one rectangle */
+        /* Too many: collapse everything into one rectangle. */
 
         UI_RECT *R = &U->Dirty[0];
 
@@ -651,8 +645,8 @@ static void UiMark(UI_STATE *U, UINT32 X, UINT32 Y, UINT32 W, UINT32 H)
             if (U->Dirty[i].Y1 > R->Y1) R->Y1 = U->Dirty[i].Y1;
         }
 
-        if (X < R->X0) R->X0 = X;
-        if (Y < R->Y0) R->Y0 = Y;
+        if (X0 < R->X0) R->X0 = X0;
+        if (Y0 < R->Y0) R->Y0 = Y0;
         if (X1 > R->X1) R->X1 = X1;
         if (Y1 > R->Y1) R->Y1 = Y1;
 
@@ -660,8 +654,8 @@ static void UiMark(UI_STATE *U, UINT32 X, UINT32 Y, UINT32 W, UINT32 H)
         return;
     }
 
-    U->Dirty[U->DirtyCount].X0 = X;
-    U->Dirty[U->DirtyCount].Y0 = Y;
+    U->Dirty[U->DirtyCount].X0 = X0;
+    U->Dirty[U->DirtyCount].Y0 = Y0;
     U->Dirty[U->DirtyCount].X1 = X1;
     U->Dirty[U->DirtyCount].Y1 = Y1;
     U->DirtyCount++;
@@ -677,15 +671,13 @@ static UINT32 UiConv(UINT32 P, BOOLEAN Swap)
 }
 
 /*
-   Copies dirty rectangles into the real framebuffer.
-
-   Real hardware framebuffers are slow to write (often
-   uncached / write-combined), so only pixels that actually
-   differ from what is already on screen are written, and in
-   64-bit chunks. Reads come from the RAM copy (Front), never
-   from the framebuffer.
-*/
-
+ * Copy dirty rectangles into the real framebuffer.
+ *
+ * Real framebuffers are slow to write (often uncached or write
+ * combined), so only pixels that differ from what is already on screen
+ * are written, in 64-bit chunks. Reads come from the RAM copy (Front),
+ * never from the framebuffer.
+ */
 static void UiFlush(UI_STATE *U)
 {
     if (!U->Shadow) {
@@ -761,190 +753,30 @@ static void UiFlush(UI_STATE *U)
     U->DirtyCount = 0;
 }
 
-static const CHAR16 UiTagline[] = L"A NEW BEGINNING";
+/* ------------------------------------------------------------------ */
+/* Drawing primitives (all clipped to U->Clip)                         */
+/* ------------------------------------------------------------------ */
 
-static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
+static void UiSetClip(UI_STATE *U, const UI_RECT *R)
 {
-    UI_LAYOUT *L = &U->L;
-
-    UINT32 W = U->Gop->Mode->Info->HorizontalResolution;
-    UINT32 H = U->Gop->Mode->Info->VerticalResolution;
-
-    /* UI scale: 1 at 720p and below, 2 at 1080p, 4 at 4K */
-
-    UINT32 S = H / 540;
-    UINT32 SW = W / 960;
-
-    if (SW < S) {
-        S = SW;
-    }
-
-    if (S < 1) {
-        S = 1;
-    }
-
-    if (S > 4) {
-        S = 4;
-    }
-
-    L->Scale = S;
-    L->ScreenW = W;
-    L->ScreenH = H;
-
-    /* Main card */
-
-    L->PanelW = W * 90 / 100;
-    L->PanelH = H * 90 / 100;
-    L->PanelX = (W - L->PanelW) / 2;
-    L->PanelY = (H - L->PanelH) / 2;
-    L->PanelR = 18 * S;
-    L->Pad = 28 * S;
-    L->LeftW = L->PanelW * 42 / 100;
-
-    /* Right-hand stage */
-
-    L->StageX = L->PanelX + L->LeftW;
-    L->StageY = L->PanelY + 14 * S;
-    L->StageW = L->PanelW - L->LeftW - 14 * S;
-    L->StageH = L->PanelH - 28 * S;
-
-    /* Header */
-
-    L->HeaderY = L->PanelY + L->Pad;
-    L->LineH = 1 + (S + 1) / 2;
-    L->LineY = L->HeaderY + 44 * S;
-
-    L->ListX = L->PanelX + L->Pad;
-    L->ListW = L->LeftW - 2 * L->Pad;
-
-    L->ShowCounter = (L->ListW >= 240 * S) ? 1 : 0;
-
-    /* List */
-
-    L->RowH = 40 * S;
-    L->RowGap = 8 * S;
-    L->Pitch = L->RowH + L->RowGap;
-
-    L->ListTop = L->LineY + L->LineH + 16 * S;
-    L->FooterY = L->PanelY + L->PanelH - L->Pad - 16 * S;
-    L->ListBottom = L->FooterY - 18 * S;
-
-    UINT32 Avail =
-        L->ListBottom > L->ListTop
-        ? L->ListBottom - L->ListTop
-        : L->RowH;
-
-    UINTN MaxRows = (Avail + L->RowGap) / L->Pitch;
-
-    if (MaxRows == 0) {
-        MaxRows = 1;
-    }
-
-    L->VisibleRows = Menu->Count < MaxRows ? Menu->Count : MaxRows;
-
-    /* Stage text */
-
-    UINT32 CenterX = L->StageX + L->StageW / 2;
-
-    L->TitleY = L->StageY + 30 * S;
-    L->SubtitleY = L->StageY + 72 * S;
-    L->TaglineY = L->StageY + 90 * S;
-
-    UINT32 TagW = (UINT32)GetStringLength(UiTagline) * 6 * S;
-    UINT32 GroupW = 14 * S + TagW;
-
-    L->PulseX = CenterX - GroupW / 2;
-    L->TaglineX = L->PulseX + 14 * S;
-
-    /* Details block + toast */
-
-    L->DetH = 104 * S;
-    L->DetX = L->StageX + 28 * S;
-    L->DetW = L->StageW - 56 * S;
-    L->DetY = L->StageY + L->StageH - 36 * S - L->DetH;
-
-    L->ToastX = L->StageX + 24 * S;
-    L->ToastW = L->StageW - 48 * S;
-    L->ToastH = 20 * S;
-    L->ToastY = L->StageY + L->StageH - 30 * S;
-
-    /* Sphere: fills the space between tagline and details */
-
-    UINT32 SphereTop = L->StageY + 118 * S;
-    UINT32 SphereBottom = L->DetY - 14 * S;
-
-    UINT32 AvailS =
-        SphereBottom > SphereTop
-        ? SphereBottom - SphereTop
-        : 0;
-
-    UINT32 Dia = AvailS;
-
-    if (Dia > L->StageW * 62 / 100) {
-        Dia = L->StageW * 62 / 100;
-    }
-
-    if (Dia > 270 * S) {
-        Dia = 270 * S;
-    }
-
-    L->SphereStep = 7 * S;
-    L->SphereSlices = Dia / L->SphereStep;
-
-    if (L->SphereSlices < 8) {
-        L->SphereSlices = 0;
-    }
-
-    if (L->SphereSlices > 64) {
-        L->SphereSlices = 64;
-    }
-
-    L->SphereR = L->SphereSlices * L->SphereStep / 2;
-    L->SphereCX = CenterX;
-    L->SphereCY = SphereTop + AvailS / 2;
-
-    UINT32 Margin = L->SphereR / 16 + 6 * S;
-
-    L->SphereBoxX = CenterX - L->SphereR - Margin;
-    L->SphereBoxW = 2 * (L->SphereR + Margin);
+    U->Clip.X0 = R->X0;
+    U->Clip.Y0 = R->Y0;
+    U->Clip.X1 = R->X1 > U->L.W ? U->L.W : R->X1;
+    U->Clip.Y1 = R->Y1 > U->L.H ? U->L.H : R->Y1;
 }
 
-static void UiEnsureVisible(UI_STATE *U, BOOT_MENU *Menu)
+static BOOLEAN UiTouches(const UI_STATE *U, const UI_RECT *R)
 {
-    UINTN Rows = U->L.VisibleRows;
-
-    if (Rows == 0 || Menu->Count == 0) {
-        U->FirstVisible = 0;
-        return;
-    }
-
-    if (Menu->Selected < U->FirstVisible) {
-        U->FirstVisible = Menu->Selected;
-    }
-
-    if (Menu->Selected >= U->FirstVisible + Rows) {
-        U->FirstVisible = Menu->Selected - Rows + 1;
-    }
-
-    if (U->FirstVisible + Rows > Menu->Count) {
-        U->FirstVisible = Menu->Count - Rows;
-    }
+    return R->X0 < U->Clip.X1 && R->X1 > U->Clip.X0 &&
+           R->Y0 < U->Clip.Y1 && R->Y1 > U->Clip.Y0;
 }
 
-static INT32 UiPillTarget(UI_STATE *U, BOOT_MENU *Menu)
+static void UiIntersectClip(UI_STATE *U, const UI_RECT *R)
 {
-    UINT32 Index = (UINT32)(Menu->Selected - U->FirstVisible);
-
-    return (INT32)(U->L.ListTop + Index * U->L.Pitch);
-}
-
-static UINT32 UiColor(UI_STATE *U, UINT32 Color)
-{
-    if (U->Fade >= 255) {
-        return Color;
-    }
-
-    return UiBlend(0x00000000, Color, U->Fade);
+    if (R->X0 > U->Clip.X0) U->Clip.X0 = R->X0;
+    if (R->Y0 > U->Clip.Y0) U->Clip.Y0 = R->Y0;
+    if (R->X1 < U->Clip.X1) U->Clip.X1 = R->X1;
+    if (R->Y1 < U->Clip.Y1) U->Clip.Y1 = R->Y1;
 }
 
 static void UiRect(
@@ -956,49 +788,73 @@ static void UiRect(
     UINT32 Color
 )
 {
-    if (W == 0 || H == 0) {
+    UINT32 X1 = X + W;
+    UINT32 Y1 = Y + H;
+
+    if (X < U->Clip.X0) X = U->Clip.X0;
+    if (Y < U->Clip.Y0) Y = U->Clip.Y0;
+    if (X1 > U->Clip.X1) X1 = U->Clip.X1;
+    if (Y1 > U->Clip.Y1) Y1 = U->Clip.Y1;
+
+    if (X >= X1 || Y >= Y1) {
         return;
     }
-
-    /* Never draw outside the screen */
-
-    if (X >= U->L.ScreenW || Y >= U->L.ScreenH) {
-        return;
-    }
-
-    if (X + W > U->L.ScreenW) {
-        W = U->L.ScreenW - X;
-    }
-
-    if (Y + H > U->L.ScreenH) {
-        H = U->L.ScreenH - Y;
-    }
-
-    UINT32 C = UiColor(U, Color);
 
     if (U->Shadow) {
 
-        /* Fast path: plain memory writes into the back buffer */
+        UINT32 *Row = U->Buf + (UINTN)Y * U->BufW + X;
 
-        UINT32 Stride = U->BufW;
-        UINT32 *Row = U->Buf + (UINTN)Y * Stride + X;
+        for (UINT32 j = Y; j < Y1; j++) {
 
-        for (UINT32 j = 0; j < H; j++) {
-
-            for (UINT32 i = 0; i < W; i++) {
-                Row[i] = C;
+            for (UINT32 i = 0; i < X1 - X; i++) {
+                Row[i] = Color;
             }
 
-            Row += Stride;
+            Row += U->BufW;
         }
 
         return;
     }
 
-    GraphicsFillRect(U->Gop, X, Y, W, H, C);
+    GraphicsFillRect(U->Gop, X, Y, X1 - X, Y1 - Y, Color);
 }
 
-/* Horizontal inset of a rounded corner at a given row (0 = outermost) */
+/* Background colour at a given screen row. */
+
+static UINT32 UiBgAt(const UI_STATE *U, UINT32 Y)
+{
+    UINT32 Den = U->L.H > 1 ? U->L.H - 1 : 1;
+
+    if (Y > Den) {
+        Y = Den;
+    }
+
+    return UiBlend(COL_BG_TOP, COL_BG_BOTTOM, Y * 255 / Den);
+}
+
+static void UiFillBackground(UI_STATE *U)
+{
+    for (UINT32 y = U->Clip.Y0; y < U->Clip.Y1; y++) {
+        UiRect(U, U->Clip.X0, y, U->Clip.X1 - U->Clip.X0, 1, UiBgAt(U, y));
+    }
+}
+
+/*
+ * Foreground colour: Color at opacity Alpha (0..255), also scaled by
+ * the global Master brightness, composited over the background at Y.
+ */
+static UINT32 UiFg(UI_STATE *U, UINT32 Color, UINT32 Alpha, UINT32 Y)
+{
+    UINT32 A = Alpha * U->Master / 255;
+
+    if (A >= 255) {
+        return Color;
+    }
+
+    return UiBlend(UiBgAt(U, Y), Color, A);
+}
+
+/* Horizontal inset of a rounded corner at a given row (0 = outermost). */
 
 static UINT32 UiRoundInset(UINT32 R, UINT32 Row)
 {
@@ -1059,1077 +915,987 @@ static void UiRoundRect(
     }
 }
 
+/* ------------------------------------------------------------------ */
+/* Text                                                                */
+/* ------------------------------------------------------------------ */
+
+/* Visible width of N characters (no trailing gap). */
+
+static UINT32 UiCharsWidth(UINTN N, UINT32 Scale, UINT32 Track)
+{
+    if (N == 0) {
+        return 0;
+    }
+
+    return (UINT32)N * (6 * Scale + Track) - Scale - Track;
+}
+
+static UINT32 UiTextWidth(const CHAR16 *Text, UINT32 Scale, UINT32 Track)
+{
+    return UiCharsWidth(GetStringLength(Text), Scale, Track);
+}
+
+static void UiGlyph(
+    UI_STATE *U,
+    UINT32 X,
+    UINT32 Y,
+    CHAR16 Ch,
+    UINT32 Scale,
+    UINT32 Color
+)
+{
+    if (Ch >= L'a' && Ch <= L'z') {
+        Ch = (CHAR16)(Ch - (L'a' - L'A'));
+    }
+
+    if (Ch == L' ') {
+        return;
+    }
+
+    /* Whole glyph outside the clip: skip. */
+
+    if (
+        X >= U->Clip.X1 || X + 5 * Scale <= U->Clip.X0 ||
+        Y >= U->Clip.Y1 || Y + 7 * Scale <= U->Clip.Y0
+    ) {
+        return;
+    }
+
+    const UINT8 *Cols = GraphicsGlyphColumns(Ch);
+
+    for (UINT32 c = 0; c < 5; c++) {
+
+        UINT32 Bits = Cols[c];
+        UINT32 Row = 0;
+
+        while (Row < 7) {
+
+            if (!(Bits & (1u << Row))) {
+                Row++;
+                continue;
+            }
+
+            UINT32 Start = Row;
+
+            while (Row < 7 && (Bits & (1u << Row))) {
+                Row++;
+            }
+
+            UiRect(
+                U,
+                X + c * Scale,
+                Y + Start * Scale,
+                Scale,
+                (Row - Start) * Scale,
+                Color
+            );
+        }
+    }
+}
+
+/*
+ * Draw Text with letter spacing. Text wider than MaxW is cut and ends
+ * in "...". Color is the final colour (already composited).
+ */
 static void UiText(
     UI_STATE *U,
     UINT32 X,
     UINT32 Y,
     const CHAR16 *Text,
-    UINT32 MaxW,
+    UINT32 Scale,
+    UINT32 Track,
     UINT32 Color,
-    UINT32 Scale
+    UINT32 MaxW
 )
 {
-    DrawTextClipped(
-        U->Target,
-        X,
-        Y,
-        Text,
-        MaxW,
-        UiColor(U, Color),
-        Scale
-    );
-}
-
-static UINT32 UiTextWidth(const CHAR16 *Text, UINT32 Scale)
-{
-    return (UINT32)GetStringLength(Text) * 6 * Scale;
-}
-
-static void UiTextCentered(
-    UI_STATE *U,
-    UINT32 CenterX,
-    UINT32 Y,
-    const CHAR16 *Text,
-    UINT32 Color,
-    UINT32 Scale
-)
-{
-    UINT32 W = UiTextWidth(Text, Scale);
-    UINT32 X = CenterX > W / 2 ? CenterX - W / 2 : 0;
-
-    UiText(U, X, Y, Text, W, Color, Scale);
-}
-
-static void UiTextRight(
-    UI_STATE *U,
-    UINT32 RightX,
-    UINT32 Y,
-    const CHAR16 *Text,
-    UINT32 Color,
-    UINT32 Scale
-)
-{
-    UINT32 W = UiTextWidth(Text, Scale);
-    UINT32 X = RightX > W ? RightX - W : 0;
-
-    UiText(U, X, Y, Text, W, Color, Scale);
-}
-
-static UINTN UiUtoa(CHAR16 *Buffer, UINT32 Value)
-{
-    CHAR16 Tmp[12];
-    UINTN N = 0;
-    UINTN Out = 0;
-
-    if (Value == 0) {
-        Tmp[N++] = L'0';
-    }
-
-    while (Value > 0 && N < 11) {
-        Tmp[N++] = (CHAR16)(L'0' + (Value % 10));
-        Value /= 10;
-    }
-
-    while (N > 0) {
-        Buffer[Out++] = Tmp[--N];
-    }
-
-    return Out;
-}
-
-static UINT32 UiTypeColor(BOOT_ENTRY_TYPE Type)
-{
-    switch (Type) {
-        case BOOT_ENTRY_ORIGIN:          return COL_ACCENT_LIGHT;
-        case BOOT_ENTRY_EFI_APPLICATION: return COL_VIOLET;
-        case BOOT_ENTRY_REBOOT:          return COL_WARN;
-        case BOOT_ENTRY_SHUTDOWN:        return COL_ERR;
-        case BOOT_ENTRY_FIRMWARE:        return COL_TEAL;
-        case BOOT_ENTRY_FIRMWARE_SETTINGS: return COL_TEAL;
-        default:                         return COL_MUTED;
-    }
-}
-
-static const CHAR16 *UiTypeTag(BOOT_ENTRY_TYPE Type)
-{
-    switch (Type) {
-        case BOOT_ENTRY_ORIGIN:          return L"OS";
-        case BOOT_ENTRY_EFI_APPLICATION: return L"EFI";
-        case BOOT_ENTRY_REBOOT:          return L"POWER";
-        case BOOT_ENTRY_SHUTDOWN:        return L"POWER";
-        case BOOT_ENTRY_FIRMWARE:        return L"UEFI";
-        case BOOT_ENTRY_FIRMWARE_SETTINGS: return L"SETUP";
-        default:                         return L"";
-    }
-}
-
-static const CHAR16 *UiTypeName(BOOT_ENTRY_TYPE Type)
-{
-    switch (Type) {
-        case BOOT_ENTRY_ORIGIN:          return L"ORIGIN OPERATING SYSTEM";
-        case BOOT_ENTRY_EFI_APPLICATION: return L"UEFI APPLICATION";
-        case BOOT_ENTRY_REBOOT:          return L"SYSTEM RESTART";
-        case BOOT_ENTRY_SHUTDOWN:        return L"SYSTEM SHUTDOWN";
-        case BOOT_ENTRY_FIRMWARE:        return L"UEFI BOOT OPTION";
-        case BOOT_ENTRY_FIRMWARE_SETTINGS: return L"FIRMWARE SETUP";
-        default:                         return L"UNKNOWN";
-    }
-}
-
-static const CHAR16 *UiTypeSource(BOOT_ENTRY_TYPE Type)
-{
-    switch (Type) {
-        case BOOT_ENTRY_ORIGIN:          return L"ORIGIN KERNEL";
-        case BOOT_ENTRY_EFI_APPLICATION: return L"UEFI FILESYSTEM";
-        default:                         return L"BUILT-IN ACTION";
-    }
-}
-
-static void UiDrawBackground(UI_STATE *U)
-{
-    const UINT32 Bands = 48;
-
-    for (UINT32 i = 0; i < Bands; i++) {
-
-        UINT32 Y0 = i * U->L.ScreenH / Bands;
-        UINT32 Y1 = (i + 1) * U->L.ScreenH / Bands;
-
-        UiRect(
-            U,
-            0,
-            Y0,
-            U->L.ScreenW,
-            Y1 - Y0,
-            UiBlend(COL_BG_TOP, COL_BG_BOTTOM, i * 255 / (Bands - 1))
-        );
-    }
-}
-
-static void UiDrawCard(UI_STATE *U)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-    UINT32 B = (S + 1) / 2;
-
-    /* Main card with a thin border */
-
-    UiRoundRect(
-        U,
-        L->PanelX, L->PanelY, L->PanelW, L->PanelH,
-        L->PanelR, COL_CARD_BORDER
-    );
-
-    UiRoundRect(
-        U,
-        L->PanelX + B, L->PanelY + B,
-        L->PanelW - 2 * B, L->PanelH - 2 * B,
-        L->PanelR - B, COL_CARD
-    );
-
-    /* Right-hand stage */
-
-    UiRoundRect(
-        U,
-        L->StageX, L->StageY, L->StageW, L->StageH,
-        16 * S, COL_STAGE_BORDER
-    );
-
-    UiRoundRect(
-        U,
-        L->StageX + B, L->StageY + B,
-        L->StageW - 2 * B, L->StageH - 2 * B,
-        16 * S - B, COL_STAGE
-    );
-}
-
-static void UiDrawCounter(UI_STATE *U, BOOT_MENU *Menu)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-
-    if (!L->ShowCounter) {
+    if (Text == NULL) {
         return;
     }
 
-    UINT32 W = 10 * 6 * S;
-    UINT32 Y = L->HeaderY + 10 * S;
+    UINTN Len = GetStringLength(Text);
+    UINT32 Adv = 6 * Scale + Track;
 
-    UiRect(U, L->ListX + L->ListW - W, Y, W, 8 * S, COL_CARD);
+    UINTN Fit = (MaxW + Scale + Track) / Adv;
+    BOOLEAN Cut = FALSE;
 
-    CHAR16 Buffer[32];
-    UINTN Len = 0;
-
-    Len += UiUtoa(Buffer + Len, (UINT32)(Menu->Selected + 1));
-    Buffer[Len++] = L' ';
-    Buffer[Len++] = L'/';
-    Buffer[Len++] = L' ';
-    Len += UiUtoa(Buffer + Len, (UINT32)Menu->Count);
-    Buffer[Len] = L'\0';
-
-    UiTextRight(U, L->ListX + L->ListW, Y, Buffer, COL_DIM, S);
-
-    UiMark(U, L->ListX + L->ListW - W, Y, W, 8 * S);
-}
-
-static void UiDrawHeader(UI_STATE *U, BOOT_MENU *Menu)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-
-    UINT32 Logo = 28 * S;
-    UINT32 LogoCx = L->ListX + Logo / 2;
-    UINT32 TextX = L->ListX + Logo + 12 * S;
-    UINT32 TextW = L->ListX + L->ListW - TextX;
-
-    /* Small logo: rounded square with three sphere stripes */
-
-    UiRoundRect(U, L->ListX, L->HeaderY, Logo, Logo, 8 * S, COL_ACCENT);
-
-    UiRect(U, LogoCx - 6 * S, L->HeaderY + 7 * S, 12 * S, 3 * S, COL_WHITE);
-    UiRect(U, LogoCx - 8 * S, L->HeaderY + 12 * S, 16 * S, 3 * S, COL_WHITE);
-    UiRect(U, LogoCx - 6 * S, L->HeaderY + 17 * S, 12 * S, 3 * S, COL_WHITE);
-
-    UiText(
-        U,
-        TextX,
-        L->HeaderY,
-        L"ORIGIN OS",
-        L->ShowCounter ? TextW - 64 * S : TextW,
-        COL_TEXT,
-        2 * S
-    );
-
-    UiText(
-        U,
-        TextX,
-        L->HeaderY + 20 * S,
-        L"SELECT YOUR SYSTEM",
-        TextW,
-        COL_MUTED,
-        S
-    );
-
-    UiDrawCounter(U, Menu);
-}
-
-static UINT32 UiDrawKeycap(
-    UI_STATE *U,
-    UINT32 X,
-    UINT32 Y,
-    const CHAR16 *Label
-)
-{
-    UINT32 S = U->L.Scale;
-    UINT32 W = UiTextWidth(Label, S) + 12 * S;
-    UINT32 H = 16 * S;
-    UINT32 B = (S + 1) / 2;
-
-    UiRoundRect(U, X, Y, W, H, 4 * S, COL_KEY_BORDER);
-    UiRoundRect(U, X + B, Y + B, W - 2 * B, H - 2 * B, 4 * S - B, COL_KEY_FILL);
-    UiText(U, X + 6 * S, Y + 4 * S, Label, W - 12 * S, COL_MUTED, S);
-
-    return W;
-}
-
-static void UiDrawFooter(UI_STATE *U)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-
-    UINT32 X = L->ListX;
-    UINT32 Y = L->FooterY;
-    UINT32 Limit = L->ListX + L->ListW;
-
-    /* Labels are only shown when everything fits on one line */
-
-    BOOLEAN Labels = (L->ListW >= 212 * S);
-
-    X += UiDrawKeycap(U, X, Y, L"UP") + 4 * S;
-    X += UiDrawKeycap(U, X, Y, L"DN") + (Labels ? 8 : 12) * S;
-
-    if (Labels) {
-        UiText(U, X, Y + 4 * S, L"NAVIGATE", Limit - X, COL_DIM, S);
-        X += UiTextWidth(L"NAVIGATE", S) + 18 * S;
-    }
-
-    X += UiDrawKeycap(U, X, Y, L"ENTER") + 8 * S;
-
-    if (Labels) {
-        UiText(U, X, Y + 4 * S, L"SELECT", Limit - X, COL_DIM, S);
-    }
-}
-
-static void UiDrawStageStatic(UI_STATE *U)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-    UINT32 CenterX = L->StageX + L->StageW / 2;
-
-    UiTextCentered(U, CenterX, L->TitleY, L"ORIGIN", COL_TEXT, 4 * S);
-
-    UiTextCentered(
-        U, CenterX, L->SubtitleY,
-        L"OPERATING SYSTEM", COL_ACCENT_LIGHT, S
-    );
-
-    UiText(
-        U, L->TaglineX, L->TaglineY,
-        UiTagline, L->StageW, COL_MUTED, S
-    );
-
-    /* Divider above the details block */
-
-    UiRect(
-        U,
-        L->DetX,
-        L->DetY - 10 * S,
-        L->DetW,
-        (S + 1) / 2,
-        COL_STAGE_BORDER
-    );
-}
-
-static void UiDrawPill(UI_STATE *U)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-    UINT32 B = (S + 1) / 2;
-    UINT32 Y = (UINT32)U->PillY;
-
-    UiRoundRect(U, L->ListX, Y, L->ListW, L->RowH, 12 * S, COL_PILL_BORDER);
-
-    UiRoundRect(
-        U,
-        L->ListX + B, Y + B,
-        L->ListW - 2 * B, L->RowH - 2 * B,
-        12 * S - B, COL_PILL_FILL
-    );
-
-    /* Accent bar on the left edge of the pill */
-
-    UiRoundRect(
-        U,
-        L->ListX + 8 * S, Y + L->RowH / 4,
-        3 * S, L->RowH / 2,
-        S, COL_ACCENT_LIGHT
-    );
-}
-
-static void UiDrawRow(
-    UI_STATE *U,
-    BOOT_MENU *Menu,
-    UINTN Index,
-    UINT32 RowY
-)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-    BOOT_MENU_ENTRY *Entry = &Menu->Entries[Index];
-
-    /* How strongly the pill covers this row: 0..255 */
-
-    INT32 Dist = (INT32)RowY - U->PillY;
-
-    if (Dist < 0) {
-        Dist = -Dist;
-    }
-
-    UINT32 Glow =
-        Dist >= (INT32)L->RowH
-        ? 0
-        : (UINT32)((INT32)L->RowH - Dist) * 255 / L->RowH;
-
-    UINT32 TypeColor = UiTypeColor(Entry->Type);
-
-    UINT32 IconColor = UiBlend(
-        UiBlend(COL_CARD, TypeColor, 120),
-        TypeColor,
-        Glow
-    );
-
-    UINT32 TextColor = UiBlend(COL_MUTED, COL_TEXT, Glow);
-    UINT32 TagColor = UiBlend(COL_DIM, COL_MUTED, Glow);
-
-    /* Icon */
-
-    UiRoundRect(
-        U,
-        L->ListX + 20 * S,
-        RowY + (L->RowH - 10 * S) / 2,
-        10 * S, 10 * S,
-        3 * S,
-        IconColor
-    );
-
-    /* Right-aligned type tag */
-
-    const CHAR16 *Tag = UiTypeTag(Entry->Type);
-    UINT32 TagW = UiTextWidth(Tag, S);
-    UINT32 TagRight = L->ListX + L->ListW - 16 * S;
-
-    UiText(
-        U,
-        TagRight - TagW,
-        RowY + (L->RowH - 8 * S) / 2,
-        Tag,
-        TagW,
-        TagColor,
-        S
-    );
-
-    /* Name */
-
-    UINT32 NameW = L->ListW > 66 * S + TagW ? L->ListW - 66 * S - TagW : 0;
-
-    UiText(
-        U,
-        L->ListX + 40 * S,
-        RowY + (L->RowH - 8 * S) / 2,
-        Entry->Name,
-        NameW,
-        TextColor,
-        S
-    );
-}
-
-/*
-   Redraws every list cell that touches the vertical range
-   [Y0, Y1), then the pill, then the rows on top.
-   The pill must lie inside that range.
-*/
-
-static void UiDrawListRegion(
-    UI_STATE *U,
-    BOOT_MENU *Menu,
-    UINT32 Y0,
-    UINT32 Y1
-)
-{
-    UI_LAYOUT *L = &U->L;
-
-    if (L->VisibleRows == 0) {
+    if (Fit == 0) {
         return;
     }
 
-    UINT32 MarkTop = 0xFFFFFFFF;
-    UINT32 MarkBottom = 0;
-
-    for (UINTN v = 0; v < L->VisibleRows; v++) {
-
-        UINT32 CellTop = L->ListTop + (UINT32)v * L->Pitch;
-
-        if (CellTop >= Y1 || CellTop + L->Pitch <= Y0) {
-            continue;
-        }
-
-        UiRect(U, L->ListX, CellTop, L->ListW, L->Pitch, COL_CARD);
-
-        if (CellTop < MarkTop) {
-            MarkTop = CellTop;
-        }
-
-        if (CellTop + L->Pitch > MarkBottom) {
-            MarkBottom = CellTop + L->Pitch;
-        }
+    if (Len > Fit) {
+        Cut = TRUE;
+        Len = Fit;
     }
 
-    UiDrawPill(U);
+    for (UINTN i = 0; i < Len; i++) {
 
-    for (UINTN v = 0; v < L->VisibleRows; v++) {
+        CHAR16 Ch = Text[i];
 
-        UINT32 CellTop = L->ListTop + (UINT32)v * L->Pitch;
-
-        if (CellTop >= Y1 || CellTop + L->Pitch <= Y0) {
-            continue;
+        if (Cut && Fit > 4 && i + 3 >= Len) {
+            Ch = L'.';
         }
 
-        UiDrawRow(U, Menu, U->FirstVisible + v, CellTop);
-    }
-
-    if (MarkBottom > MarkTop) {
-        UiMark(U, L->ListX, MarkTop, L->ListW, MarkBottom - MarkTop);
+        UiGlyph(U, X + (UINT32)i * Adv, Y, Ch, Scale, Color);
     }
 }
 
-static void UiDrawListAll(UI_STATE *U, BOOT_MENU *Menu)
+/* ------------------------------------------------------------------ */
+/* Layout                                                              */
+/* ------------------------------------------------------------------ */
+
+static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
 {
     UI_LAYOUT *L = &U->L;
 
-    UiDrawListRegion(
-        U,
-        Menu,
-        L->ListTop,
-        L->ListTop + (UINT32)L->VisibleRows * L->Pitch
-    );
+    UINT32 W = U->Gop->Mode->Info->HorizontalResolution;
+    UINT32 H = U->Gop->Mode->Info->VerticalResolution;
+
+    /*
+     * Glyph scale: 2 at 720p, 3 at 1080p, 4 at 1440p, 6 at 4K. Narrow
+     * screens are limited by width so the column always fits.
+     */
+
+    UINT32 S = (H + 239) / 360;
+    UINT32 SW = (W + 319) / 640;
+
+    if (SW < S) {
+        S = SW;
+    }
+
+    if (S < 1) {
+        S = 1;
+    }
+
+    if (S > 8) {
+        S = 8;
+    }
+
+    L->S = S;
+    L->SmallS = (S + 1) / 2;
+    L->DescS = (2 * S + 1) / 3;
+    L->W = W;
+    L->H = H;
+    L->CenterX = W / 2;
+
+    /* Wordmark */
+
+    L->WordS = 2 * S;
+    L->WordTrack = 3 * S;
+
+    UINT32 WordH = 7 * L->WordS;
+    UINT32 SubGap = 6 * S;
+    UINT32 SubH = 7 * L->SmallS;
+
+    /* List */
+
+    L->RowH = 12 * S;
+    L->RowGap = 2 * S;
+    L->Pitch = L->RowH + L->RowGap;
+
+    L->ListW = 240 * S;
+
+    if (L->ListW > W - 8 * S) {
+        L->ListW = W - 8 * S;
+    }
+
+    L->ListX = (W - L->ListW) / 2;
+
+    UINT32 GapA = 14 * S;           /* header -> list      */
+    UINT32 GapB = 9 * S;            /* list -> rule        */
+    UINT32 GapC = 6 * S;            /* rule -> description */
+    UINT32 DescH = 7 * L->DescS;
+
+    L->RuleH = (S + 1) / 2;
+    L->FootMargin = 9 * S;
+
+    UINT32 FootH = 7 * L->SmallS;
+
+    UINT32 Fixed =
+        WordH + SubGap + SubH + GapA + GapB + L->RuleH + GapC + DescH;
+
+    UINT32 Reserved = Fixed + 2 * L->FootMargin + FootH;
+    UINT32 Avail = H > Reserved ? H - Reserved : L->Pitch;
+
+    UINTN MaxRows = (Avail + L->RowGap) / L->Pitch;
+
+    if (MaxRows == 0) {
+        MaxRows = 1;
+    }
+
+    L->Visible = Menu->Count < MaxRows ? Menu->Count : MaxRows;
+
+    if (L->Visible == 0) {
+        L->Visible = 1;
+    }
+
+    L->ListH = (UINT32)L->Visible * L->Pitch - L->RowGap;
+
+    UINT32 Block = Fixed + L->ListH;
+
+    /* Sit slightly above the optical center. */
+
+    UINT32 Top = H > Block ? (H - Block) * 42 / 100 : 0;
+
+    if (Top < L->FootMargin) {
+        Top = L->FootMargin;
+    }
+
+    L->WordY = Top;
+    L->SubY = L->WordY + WordH + SubGap;
+    L->ListTop = L->SubY + SubH + GapA;
+    L->RuleY = L->ListTop + L->ListH + GapB;
+    L->DescY = L->RuleY + L->RuleH + GapC;
+    L->FootY = H - L->FootMargin - FootH;
+
+    /* Redraw regions. Full-width strips where text is centered. */
+
+    L->Word.X0 = 0;
+    L->Word.X1 = W;
+    L->Word.Y0 = L->WordY > 2 * S ? L->WordY - 2 * S : 0;
+    L->Word.Y1 = L->SubY + SubH + 6 * S;
+
+    L->List.X0 = L->ListX;
+    L->List.X1 = L->ListX + L->ListW;
+    L->List.Y0 = L->ListTop;
+    L->List.Y1 = L->ListTop + L->ListH;
+
+    L->Desc.X0 = L->ListX;
+    L->Desc.X1 = L->ListX + L->ListW;
+    L->Desc.Y0 = L->RuleY;
+    L->Desc.Y1 = L->DescY + DescH + 2 * S;
+
+    L->Foot.X0 = 0;
+    L->Foot.X1 = W;
+    L->Foot.Y0 = L->FootY > 2 * S ? L->FootY - 2 * S : 0;
+    L->Foot.Y1 = L->FootY + FootH + 2 * S;
 }
 
-static void UiDrawScrollbar(UI_STATE *U, BOOT_MENU *Menu)
+/* ------------------------------------------------------------------ */
+/* Intro timing                                                        */
+/* ------------------------------------------------------------------ */
+
+/* Eased 0..255 progress of an intro step that starts after DelayMs. */
+
+static UINT32 UiIntro(UI_STATE *U, UINT32 DelayMs, UINT32 DurMs)
+{
+    UINT64 T = U->NowUs - U->IntroStartUs;
+    UINT64 Delay = (UINT64)DelayMs * 1000;
+    UINT64 Dur = (UINT64)DurMs * 1000;
+
+    if (T <= Delay) {
+        return 0;
+    }
+
+    T -= Delay;
+
+    if (T >= Dur) {
+        return 255;
+    }
+
+    return UiEaseOut((UINT32)(T * 255 / Dur));
+}
+
+static BOOLEAN UiIntroActive(const UI_STATE *U)
+{
+    return (U->NowUs - U->IntroStartUs) < UI_INTRO_US;
+}
+
+/* ------------------------------------------------------------------ */
+/* Entry text                                                          */
+/* ------------------------------------------------------------------ */
+
+static const CHAR16 *UiEntryDescription(BOOT_MENU_ENTRY *Entry)
+{
+    switch (Entry->Type) {
+        case BOOT_ENTRY_ORIGIN:
+            return L"START THE ORIGIN OS DESKTOP";
+        case BOOT_ENTRY_ORIGIN_DEBUG:
+            return L"DEVELOPER TERMINAL WITH VERBOSE LOGGING";
+        case BOOT_ENTRY_REBOOT:
+            return L"RESTART THIS COMPUTER";
+        case BOOT_ENTRY_SHUTDOWN:
+            return L"POWER OFF THIS COMPUTER";
+        case BOOT_ENTRY_FIRMWARE_SETTINGS:
+            return L"OPEN THE UEFI FIRMWARE SETTINGS";
+        case BOOT_ENTRY_EFI_APPLICATION:
+            return Entry->Path[0] != L'\0'
+                ? Entry->Path
+                : L"UEFI APPLICATION";
+        case BOOT_ENTRY_FIRMWARE:
+            return L"BOOT ENTRY FROM UEFI FIRMWARE";
+        default:
+            return L"";
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Scene                                                               */
+/* ------------------------------------------------------------------ */
+
+static void UiDrawWordmark(UI_STATE *U)
 {
     UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
 
-    if (Menu->Count <= L->VisibleRows) {
+    if (!UiTouches(U, &L->Word)) {
         return;
     }
 
-    UINT32 Rows = (UINT32)L->VisibleRows;
-    UINT32 Count = (UINT32)Menu->Count;
+    UINT32 S = L->S;
 
-    UINT32 X = L->ListX + L->ListW + 10 * S;
-    UINT32 W = 2 * S;
-    UINT32 TrackH = Rows * L->Pitch - L->RowGap;
+    /* Wordmark: rises into place while fading in. */
 
-    UINT32 ThumbH = TrackH * Rows / Count;
+    UINT32 A1 = UiIntro(U, 0, 480);
+    UINT32 Y1 = L->WordY + (255 - A1) * 8 * S / 255;
 
-    if (ThumbH < 12 * S) {
-        ThumbH = 12 * S;
-    }
+    const CHAR16 *Origin = L"ORIGIN";
+    const CHAR16 *Os = L"OS";
 
-    UINT32 Range = Count - Rows;
-    UINT32 ThumbY = L->ListTop +
-        (TrackH - ThumbH) * (UINT32)U->FirstVisible / Range;
+    UINT32 WOrigin = UiTextWidth(Origin, L->WordS, L->WordTrack);
+    UINT32 WOs = UiTextWidth(Os, L->WordS, L->WordTrack);
+    UINT32 Space = 6 * L->WordS + L->WordTrack + 2 * S;
+    UINT32 Total = WOrigin + Space + WOs;
 
-    UiRect(U, X - S, L->ListTop, W + 2 * S, TrackH, COL_CARD);
-    UiRoundRect(U, X, L->ListTop, W, TrackH, S, COL_CARD_BORDER);
-    UiRoundRect(U, X, ThumbY, W, ThumbH, S, COL_ACCENT_LIGHT);
+    UINT32 X = L->CenterX > Total / 2 ? L->CenterX - Total / 2 : 0;
+    UINT32 Mid = Y1 + 3 * L->WordS;
 
-    UiMark(U, X - S, L->ListTop, W + 2 * S, TrackH);
-}
-
-/*
-   One animation step of the pill. Returns TRUE if it drew.
-
-   Ease-out that settles in about 6-7 frames. Long jumps
-   (PgUp / PgDn / Home / End) move faster so they never feel
-   sluggish.
-*/
-
-static BOOLEAN UiStepPill(UI_STATE *U, BOOT_MENU *Menu)
-{
-    INT32 Diff = U->PillTarget - U->PillY;
-
-    if (Diff == 0) {
-        return FALSE;
-    }
-
-    INT32 Abs = Diff < 0 ? -Diff : Diff;
-    INT32 Percent = (Abs > (INT32)(2 * U->L.Pitch)) ? 70 : 50;
-
-    INT32 Step = (Abs * Percent + 99) / 100;
-
-    if (Step < 1) {
-        Step = 1;
-    }
-
-    if (Step > Abs) {
-        Step = Abs;
-    }
-
-    if (Diff < 0) {
-        Step = -Step;
-    }
-
-    INT32 Old = U->PillY;
-
-    U->PillY = Old + Step;
-
-    INT32 Lo = Old < U->PillY ? Old : U->PillY;
-    INT32 Hi = Old < U->PillY ? U->PillY : Old;
-
-    UiDrawListRegion(
-        U,
-        Menu,
-        (UINT32)Lo,
-        (UINT32)Hi + U->L.RowH
+    UiText(
+        U, X, Y1, Origin, L->WordS, L->WordTrack,
+        UiFg(U, COL_TEXT, A1, Mid), L->W
     );
 
-    return TRUE;
+    UiText(
+        U, X + WOrigin + Space, Y1, Os, L->WordS, L->WordTrack,
+        UiFg(U, COL_ACCENT, A1, Mid), L->W
+    );
+
+    /* Subtitle */
+
+    UINT32 A2 = UiIntro(U, 140, 480);
+    UINT32 Y2 = L->SubY + (255 - A2) * 5 * S / 255;
+
+    const CHAR16 *Sub = L"BOOT MANAGER";
+    UINT32 Track = 2 * L->SmallS;
+    UINT32 SubW = UiTextWidth(Sub, L->SmallS, Track);
+
+    UiText(
+        U,
+        L->CenterX > SubW / 2 ? L->CenterX - SubW / 2 : 0,
+        Y2,
+        Sub,
+        L->SmallS,
+        Track,
+        UiFg(U, COL_DIM, A2, Y2),
+        L->W
+    );
 }
 
-/* Thin line under the header with a light sweeping across it */
-
-static void UiDrawShine(UI_STATE *U)
+static void UiDrawList(UI_STATE *U, BOOT_MENU *Menu)
 {
     UI_LAYOUT *L = &U->L;
 
-    UiRect(U, L->ListX, L->LineY, L->ListW, L->LineH, COL_CARD_BORDER);
+    if (!UiTouches(U, &L->List)) {
+        return;
+    }
 
-    UINT32 SweepW = L->ListW / 3;
+    UI_RECT Saved = U->Clip;
 
-    if (SweepW >= 16) {
+    UiIntersectClip(U, &L->List);
 
-        UINT32 Cycle = L->ListW + SweepW;
-        INT32 P = (INT32)((U->Frame * 6 * L->Scale) % Cycle) - (INT32)SweepW;
-        UINT32 Seg = SweepW / 8;
+    UINT32 S = L->S;
+    INT32 ScrollPx = (U->Scroll + 128) / 256;
 
-        for (UINT32 j = 0; j < 8; j++) {
+    /* Selection highlight: fades in after the rows, glides afterwards. */
 
-            INT32 X0 = P + (INT32)(j * Seg);
-            INT32 X1 = X0 + (INT32)Seg;
+    {
+        UINT32 HiA = UiIntro(U, 260, 320);
+        INT32 HiTop = (INT32)L->ListTop + (U->HiY + 128) / 256 - ScrollPx;
 
-            if (X1 <= 0 || X0 >= (INT32)L->ListW) {
-                continue;
-            }
+        /* The list clip rectangle cuts any part that sticks out. */
 
-            if (X0 < 0) {
-                X0 = 0;
-            }
+        if (
+            HiA > 0 &&
+            HiTop >= 0 &&
+            HiTop + (INT32)L->RowH > (INT32)L->ListTop &&
+            HiTop < (INT32)(L->ListTop + L->ListH)
+        ) {
+            UINT32 B = (S + 1) / 2;
+            UINT32 Y = (UINT32)HiTop;
+            UINT32 Mid = Y + L->RowH / 2;
 
-            if (X1 > (INT32)L->ListW) {
-                X1 = (INT32)L->ListW;
-            }
+            UiRoundRect(
+                U, L->ListX, Y, L->ListW, L->RowH, 4 * S,
+                UiFg(U, COL_ROW_BORDER, HiA, Mid)
+            );
 
-            UINT32 Tri = (j < 4 ? j + 1 : 8 - j) * 255 / 4;
-
-            UiRect(
-                U,
-                L->ListX + (UINT32)X0,
-                L->LineY,
-                (UINT32)(X1 - X0),
-                L->LineH,
-                UiBlend(COL_CARD_BORDER, COL_ACCENT_LIGHT, Tri)
+            UiRoundRect(
+                U, L->ListX + B, Y + B,
+                L->ListW - 2 * B, L->RowH - 2 * B, 4 * S - B,
+                UiFg(U, COL_ROW_FILL, HiA, Mid)
             );
         }
     }
 
-    UiMark(U, L->ListX, L->LineY, L->ListW, L->LineH);
+    /* Rows */
+
+    for (UINTN i = 0; i < Menu->Count; i++) {
+
+        INT32 Top =
+            (INT32)L->ListTop + (INT32)(i * L->Pitch) - ScrollPx;
+
+        INT32 Bottom = Top + (INT32)L->RowH;
+        INT32 ListBottom = (INT32)(L->ListTop + L->ListH);
+
+        if (Bottom <= (INT32)L->ListTop || Top >= ListBottom) {
+            continue;
+        }
+
+        /* Rows entering or leaving the list fade with how much shows. */
+
+        UINT32 Edge = 255;
+
+        if (Top < (INT32)L->ListTop) {
+            Edge = (UINT32)(Bottom - (INT32)L->ListTop) * 255 / L->RowH;
+        }
+        else if (Bottom > ListBottom) {
+            Edge = (UINT32)(ListBottom - Top) * 255 / L->RowH;
+        }
+
+        /* Staggered rise during the intro. */
+
+        UINTN Stagger = i < 8 ? i : 8;
+        UINT32 In = UiIntro(U, 150 + (UINT32)Stagger * 55, 340);
+
+        UINT32 Alpha = In * Edge / 255;
+
+        if (Alpha == 0) {
+            continue;
+        }
+
+        INT32 Rise = (INT32)((255 - In) * 7 * S / 255);
+        INT32 Y = Top + Rise;
+
+        if (Y < 0) {
+            continue;
+        }
+
+        UINT32 Sel = (UINT32)(U->Row[i] / 256);
+
+        if (Sel > 255) {
+            Sel = 255;
+        }
+
+        UINT32 Mid = (UINT32)Y + L->RowH / 2;
+        UINT32 TextColor = UiBlend(COL_MUTED, COL_TEXT, Sel);
+
+        UINT32 TextX = L->ListX + 15 * S + Sel * 3 * S / 255;
+        UINT32 TextY = (UINT32)Y + (L->RowH - 7 * S) / 2;
+
+        UiText(
+            U, TextX, TextY, Menu->Entries[i].Name, S, S,
+            UiFg(U, TextColor, Alpha, Mid),
+            L->ListW - (TextX - L->ListX) - 8 * S
+        );
+
+        /* Accent bar on the selected row. */
+
+        if (Sel > 6) {
+
+            UiRect(
+                U,
+                L->ListX + 7 * S,
+                (UINT32)Y + (L->RowH - 7 * S) / 2,
+                S,
+                7 * S,
+                UiFg(U, COL_ACCENT, Sel * Alpha / 255, Mid)
+            );
+        }
+    }
+
+    U->Clip = Saved;
 }
 
-/* Pulsing dot next to the tagline */
-
-static void UiDrawPulse(UI_STATE *U)
+static void UiDrawDescription(UI_STATE *U, BOOT_MENU *Menu)
 {
     UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
 
-    UINT32 T = (UINT32)(UiSin(U->Frame * 5) + 256) * 255 / 512;
-
-    UiRoundRect(
-        U,
-        L->PulseX,
-        L->TaglineY + S,
-        6 * S, 6 * S,
-        3 * S,
-        UiBlend(COL_ACCENT_DIM, COL_ACCENT_LIGHT, T)
-    );
-
-    UiMark(U, L->PulseX, L->TaglineY + S, 6 * S, 6 * S);
-}
-
-/*
-   Striped sphere. Every slice is drawn as
-   [background | slice | background] so each pixel is written
-   exactly once per frame.
-*/
-
-static void UiDrawSphere(UI_STATE *U)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 N = L->SphereSlices;
-
-    if (N == 0) {
+    if (!UiTouches(U, &L->Desc)) {
         return;
     }
 
-    UINT32 S = L->Scale;
-    UINT32 Step = L->SphereStep;
-    INT32 R = (INT32)L->SphereR;
-    UINT32 Top = L->SphereCY - L->SphereR;
+    UINT32 S = L->S;
 
-    INT32 BoxL = (INT32)L->SphereBoxX;
-    INT32 BoxR = BoxL + (INT32)L->SphereBoxW;
+    UINT32 In = UiIntro(U, 380, 320);
 
-    INT32 Breath = UiSin(U->Frame * 3) / 24;
-    INT32 Glint = (INT32)((U->Frame / 2) % (N + 12)) - 6;
-
-    for (UINT32 k = 0; k < N; k++) {
-
-        UINT32 Y = Top + k * Step;
-
-        /* Gaps widen towards the bottom */
-
-        UINT32 Gap = S + (k * 3 * S) / N;
-        UINT32 H = (Step > Gap + S) ? Step - Gap : S;
-
-        /* Circle profile */
-
-        INT32 Dy = (INT32)(k * Step + Step / 2) - R;
-        INT32 HW = (INT32)UiISqrt((UINT32)(R * R - Dy * Dy));
-
-        HW = HW * (256 + Breath) / 256;
-
-        /* Horizontal wobble */
-
-        INT32 Off =
-            (UiSin(U->Frame * 5 + k * 20) * (INT32)(4 * S)) / 256;
-
-        INT32 Left = (INT32)L->SphereCX + Off - HW;
-        INT32 Right = Left + 2 * HW;
-
-        if (Left < BoxL) {
-            Left = BoxL;
-        }
-
-        if (Right > BoxR) {
-            Right = BoxR;
-        }
-
-        if (Right < Left) {
-            Right = Left;
-        }
-
-        /* Flowing colour + travelling glint */
-
-        UINT32 Color = UiPalette(((k * 160) / N + U->Frame) & 255);
-
-        INT32 D = (INT32)k - Glint;
-
-        if (D < 0) {
-            D = -D;
-        }
-
-        if (D == 0) {
-            Color = UiBlend(Color, COL_WHITE, 170);
-        }
-        else if (D == 1) {
-            Color = UiBlend(Color, COL_WHITE, 80);
-        }
-        else if (D == 2) {
-            Color = UiBlend(Color, COL_WHITE, 30);
-        }
-
-        UiRect(U, (UINT32)BoxL, Y, (UINT32)(Left - BoxL), H, COL_STAGE);
-        UiRect(U, (UINT32)Left, Y, (UINT32)(Right - Left), H, Color);
-        UiRect(U, (UINT32)Right, Y, (UINT32)(BoxR - Right), H, COL_STAGE);
-    }
-
-    UiMark(U, (UINT32)BoxL, Top, L->SphereBoxW, N * Step);
-}
-
-static void UiDetailText(
-    UI_STATE *U,
-    UINT32 X,
-    UINT32 Y,
-    const CHAR16 *Text,
-    UINT32 MaxW,
-    UINT32 Color,
-    UINT32 Scale
-)
-{
-    UiText(
-        U,
-        X,
-        Y,
-        Text,
-        MaxW,
-        UiBlend(COL_STAGE, Color, U->DetailFade),
-        Scale
+    UiRect(
+        U, L->ListX, L->RuleY, L->ListW, L->RuleH,
+        UiFg(U, COL_RULE, In, L->RuleY)
     );
-}
-
-static void UiDrawDetails(UI_STATE *U, BOOT_MENU *Menu)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-
-    UiRect(U, L->DetX, L->DetY, L->DetW, L->DetH, COL_STAGE);
-    UiMark(U, L->DetX, L->DetY, L->DetW, L->DetH);
 
     if (Menu->Count == 0 || Menu->Selected >= Menu->Count) {
         return;
     }
 
-    BOOT_MENU_ENTRY *Entry = &Menu->Entries[Menu->Selected];
+    const CHAR16 *Text;
+    UINT32 Color;
 
-    /* Slide in from the right while fading in */
-
-    UINT32 Slide = (255 - U->DetailFade) * 10 * S / 255;
-
-    UINT32 X = L->DetX + Slide;
-    UINT32 W = L->DetW - Slide;
-
-    UINT32 Col = L->DetW / 2;
-    UINT32 ColW = Col > 12 * S ? Col - 12 * S : 0;
-    UINT32 X2 = L->DetX + Col + Slide;
-
-    UiDetailText(U, X, L->DetY, L"SELECTED", W, COL_ACCENT_LIGHT, S);
-
-    UiDetailText(
-        U, X, L->DetY + 14 * S,
-        Entry->Name, W, COL_TEXT, 2 * S
-    );
-
-    UiDetailText(U, X, L->DetY + 42 * S, L"TYPE", ColW, COL_DIM, S);
-    UiDetailText(U, X2, L->DetY + 42 * S, L"SOURCE", ColW, COL_DIM, S);
-
-    UiDetailText(
-        U, X, L->DetY + 56 * S,
-        UiTypeName(Entry->Type), ColW, COL_MUTED, S
-    );
-
-    UiDetailText(
-        U, X2, L->DetY + 56 * S,
-        UiTypeSource(Entry->Type), ColW, COL_MUTED, S
-    );
-
-    /* Third row depends on the entry type */
-
-    const CHAR16 *Label = L"STATUS";
-    const CHAR16 *Value = L"NOT AVAILABLE";
-    UINT32 ValueColor = COL_WARN;
-
-    switch (Entry->Type) {
-
-        case BOOT_ENTRY_EFI_APPLICATION:
-            Label = L"EFI FILE PATH";
-            Value = Entry->Path;
-            ValueColor = COL_MUTED;
-            break;
-
-        case BOOT_ENTRY_ORIGIN:
-            Label = L"STATUS";
-            Value = L"READY TO BOOT";
-            ValueColor = COL_OK;
-            break;
-
-        case BOOT_ENTRY_REBOOT:
-            Label = L"ACTION";
-            Value = L"RESTART THE COMPUTER";
-            ValueColor = COL_MUTED;
-            break;
-
-        case BOOT_ENTRY_SHUTDOWN:
-            Label = L"ACTION";
-            Value = L"POWER OFF THE COMPUTER";
-            ValueColor = COL_MUTED;
-            break;
-
-        default:
-            break;
+    if (U->Status != NULL) {
+        Text = U->Status;
+        Color = U->StatusColor;
+    }
+    else {
+        Text = UiEntryDescription(&Menu->Entries[Menu->Selected]);
+        Color = COL_MUTED;
     }
 
-    UiDetailText(U, X, L->DetY + 80 * S, Label, W, COL_DIM, S);
-    UiDetailText(U, X, L->DetY + 94 * S, Value, W, ValueColor, S);
-}
+    UINT32 Fade = (UINT32)(U->DescA / 256);
 
-static void UiDrawToast(UI_STATE *U)
-{
-    UI_LAYOUT *L = &U->L;
-    UINT32 S = L->Scale;
-
-    UiRect(U, L->ToastX, L->ToastY, L->ToastW, L->ToastH, COL_STAGE);
-    UiMark(U, L->ToastX, L->ToastY, L->ToastW, L->ToastH);
-
-    if (U->Message == NULL) {
-        return;
+    if (Fade > 255) {
+        Fade = 255;
     }
 
-    UiRoundRect(
-        U,
-        L->ToastX, L->ToastY, L->ToastW, L->ToastH,
-        10 * S,
-        UiBlend(COL_STAGE, U->MessageColor, 110)
-    );
-
-    UINT32 B = (S + 1) / 2;
-
-    UiRoundRect(
-        U,
-        L->ToastX + B, L->ToastY + B,
-        L->ToastW - 2 * B, L->ToastH - 2 * B,
-        10 * S - B,
-        UiBlend(COL_STAGE, U->MessageColor, 30)
-    );
-
-    UiRoundRect(
-        U,
-        L->ToastX + 12 * S, L->ToastY + 7 * S,
-        6 * S, 6 * S,
-        3 * S,
-        U->MessageColor
-    );
+    UINT32 Alpha = In * Fade / 255;
+    UINT32 Slide = (255 - Fade) * 3 * S / 255;
+    UINT32 X = L->ListX + 15 * S + Slide;
 
     UiText(
-        U,
-        L->ToastX + 26 * S,
-        L->ToastY + 6 * S,
-        U->Message,
-        L->ToastW > 38 * S ? L->ToastW - 38 * S : 0,
-        U->MessageColor,
-        S
+        U, X, L->DescY, Text, L->DescS, L->DescS,
+        UiFg(U, Color, Alpha, L->DescY),
+        L->ListW - (X - L->ListX) - 4 * S
     );
 }
 
-static void UiSetToast(
-    UI_STATE *U,
-    const CHAR16 *Message,
-    UINT32 Color,
-    BOOLEAN Draw
-)
+typedef struct {
+    const CHAR16 *Text;
+    UINT32 Color;
+} UI_SEG;
+
+static void UiDrawFooter(UI_STATE *U)
 {
-    U->Message = Message;
-    U->MessageColor = Color;
-    U->MessageTimer = UI_TOAST_FRAMES;
+    UI_LAYOUT *L = &U->L;
 
-    if (Draw) {
-        UiDrawToast(U);
-        UiFlush(U);     /* must be visible before a blocking action */
-    }
-}
-
-static void UiDrawAll(UI_STATE *U, BOOT_MENU *Menu)
-{
-    UiDrawBackground(U);
-    UiDrawCard(U);
-    UiDrawHeader(U, Menu);
-    UiDrawFooter(U);
-    UiDrawListAll(U, Menu);
-    UiDrawScrollbar(U, Menu);
-    UiDrawStageStatic(U);
-    UiDrawShine(U);
-    UiDrawPulse(U);
-    UiDrawSphere(U);
-    UiDrawDetails(U, Menu);
-    UiDrawToast(U);
-
-    UiMark(U, 0, 0, U->L.ScreenW, U->L.ScreenH);
-}
-
-/* Fade in (In = TRUE) or out (In = FALSE) while animating */
-
-static void UiFade(
-    EFI_SYSTEM_TABLE *SystemTable,
-    UI_STATE *U,
-    BOOT_MENU *Menu,
-    UINT32 Frames,
-    BOOLEAN In
-)
-{
-    if (Frames == 0) {
-        U->Fade = In ? 255 : 0;
+    if (!UiTouches(U, &L->Foot)) {
         return;
     }
 
-    /* Very large screens: fewer, bigger steps keep it quick */
+    UINT32 Sm = L->SmallS;
+    UINT32 Track = Sm;
+    UINT32 Alpha = UiIntro(U, 520, 320);
 
-    if ((UINT64)U->L.ScreenW * U->L.ScreenH > 3000000ULL) {
-        Frames = (Frames + 1) / 2;
+    UINT32 Y = L->FootY;
+
+    /* Version, left. */
+
+    UiText(
+        U, L->FootMargin * 2, Y, UI_VERSION_TEXT, Sm, Track,
+        UiFg(U, COL_DIM, Alpha, Y), L->W
+    );
+
+    /* Key hints, right. Dropped when the screen is too narrow. */
+
+    static const UI_SEG Hints[] = {
+        { L"UP DOWN",  COL_MUTED },
+        { L" NAVIGATE", COL_DIM },
+        { L"    ",      COL_DIM },
+        { L"ENTER",    COL_MUTED },
+        { L" SELECT",  COL_DIM }
+    };
+
+    UINT32 Total = 0;
+    UINTN Chars = 0;
+
+    for (UINTN i = 0; i < sizeof(Hints) / sizeof(Hints[0]); i++) {
+        Chars += GetStringLength(Hints[i].Text);
     }
 
-    for (UINT32 i = 1; i <= Frames; i++) {
+    Total = UiCharsWidth(Chars, Sm, Track);
 
-        UINT32 T = i * 255 / Frames;
+    UINT32 VersionW =
+        UiTextWidth(UI_VERSION_TEXT, Sm, Track) + L->FootMargin * 2;
 
-        if (In) {
-            /* ease-out */
-            UINT32 Inv = 255 - T;
-            U->Fade = 255 - (Inv * Inv) / 255;
-        }
-        else {
-            U->Fade = 255 - T;
-        }
-
-        U->Frame++;
-
-        UiDrawAll(U, Menu);
-        UiFlush(U);
-        UiWaitFrame(SystemTable);
+    if (L->W < VersionW + Total + L->FootMargin * 6) {
+        return;
     }
 
-    U->Fade = In ? 255 : 0;
+    UINT32 X = L->W - L->FootMargin * 2 - Total;
+
+    for (UINTN i = 0; i < sizeof(Hints) / sizeof(Hints[0]); i++) {
+
+        UINTN N = GetStringLength(Hints[i].Text);
+
+        UiText(
+            U, X, Y, Hints[i].Text, Sm, Track,
+            UiFg(U, Hints[i].Color, Alpha, Y), L->W
+        );
+
+        X += (UINT32)N * (6 * Sm + Track);
+    }
 }
 
-static void UiDrainKeys(EFI_SYSTEM_TABLE *SystemTable)
+/* Redraw one region: background first, then every element on it. */
+
+static void UiRedrawRect(UI_STATE *U, BOOT_MENU *Menu, const UI_RECT *R)
 {
-    EFI_INPUT_KEY Key;
-    UINT32 Count = 0;
+    UiSetClip(U, R);
 
-    while (Count < 64 && UiPollKey(SystemTable, &Key) == EFI_SUCCESS) {
-        Count++;
+    if (U->Clip.X0 >= U->Clip.X1 || U->Clip.Y0 >= U->Clip.Y1) {
+        return;
     }
+
+    UiFillBackground(U);
+    UiDrawWordmark(U);
+    UiDrawList(U, Menu);
+    UiDrawDescription(U, Menu);
+    UiDrawFooter(U);
+
+    UiMark(U, U->Clip.X0, U->Clip.Y0, U->Clip.X1, U->Clip.Y1);
 }
 
-/* Used after an external application returned: redo everything */
+static void UiRedrawContent(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UiRedrawRect(U, Menu, &U->L.Word);
+    UiRedrawRect(U, Menu, &U->L.List);
+    UiRedrawRect(U, Menu, &U->L.Desc);
+    UiRedrawRect(U, Menu, &U->L.Foot);
+}
 
-static void UiRecover(
-    EFI_SYSTEM_TABLE *SystemTable,
+static void UiRedrawScreen(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UI_RECT All;
+
+    All.X0 = 0;
+    All.Y0 = 0;
+    All.X1 = U->L.W;
+    All.Y1 = U->L.H;
+
+    UiRedrawRect(U, Menu, &All);
+}
+
+/* ------------------------------------------------------------------ */
+/* Selection and animation                                             */
+/* ------------------------------------------------------------------ */
+
+static INT32 UiMaxScroll(const UI_STATE *U, const BOOT_MENU *Menu)
+{
+    const UI_LAYOUT *L = &U->L;
+
+    if (Menu->Count <= L->Visible) {
+        return 0;
+    }
+
+    return (INT32)(Menu->Count * L->Pitch - L->RowGap - L->ListH);
+}
+
+/* Compute where the highlight and the list scroll should end up. */
+
+static void UiRetarget(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UI_LAYOUT *L = &U->L;
+
+    INT32 SelTop = (INT32)(Menu->Selected * L->Pitch);
+    INT32 Target = U->ScrollTarget / 256;
+
+    if (SelTop < Target) {
+        Target = SelTop;
+    }
+
+    if (SelTop + (INT32)L->RowH > Target + (INT32)L->ListH) {
+        Target = SelTop + (INT32)L->RowH - (INT32)L->ListH;
+    }
+
+    INT32 Max = UiMaxScroll(U, Menu);
+
+    if (Target > Max) {
+        Target = Max;
+    }
+
+    if (Target < 0) {
+        Target = 0;
+    }
+
+    U->ScrollTarget = Target * 256;
+    U->HiYTarget = SelTop * 256;
+}
+
+static void UiSetStatus(
     UI_STATE *U,
-    BOOT_MENU *Menu
+    const CHAR16 *Text,
+    UINT32 Color
 )
 {
-    UiDrainKeys(SystemTable);
+    U->Status = Text;
+    U->StatusColor = Color;
+    U->StatusUntilUs = U->NowUs + UI_STATUS_US;
+    U->DescA = 60 * 256;
+    U->DescDirty = TRUE;
+}
 
-    GraphicsClear(U->Gop, 0x00000000);
+static void UiOnSelectionChanged(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UiRetarget(U, Menu);
 
-    /* The other application may have changed the video mode */
+    U->Status = NULL;
+    U->DescA = 60 * 256;
+    U->DescDirty = TRUE;
+    U->ListDirty = TRUE;
+}
 
-    UiShadowInit(U);
-    UiComputeLayout(U, Menu);
-    UiEnsureVisible(U, Menu);
+/* Advance every animated value by Dt microseconds. */
 
-    U->PillTarget = UiPillTarget(U, Menu);
-    U->PillY = U->PillTarget;
-    U->DetailFade = 255;
-    U->Fade = 255;
+static void UiAnimate(UI_STATE *U, BOOT_MENU *Menu, UINT32 Dt)
+{
+    for (UINTN i = 0; i < Menu->Count; i++) {
 
-    UiDrawAll(U, Menu);
+        INT32 Target = (i == Menu->Selected) ? 255 * 256 : 0;
+        INT32 Next = UiApproach(U->Row[i], Target, Dt, UI_TAU_ROW);
+
+        if (Next != U->Row[i]) {
+            U->Row[i] = Next;
+            U->ListDirty = TRUE;
+        }
+    }
+
+    /*
+     * Long jumps (Home, End, Page Up/Down) glide twice as fast so they
+     * never feel sluggish; a one-row step keeps the calmer easing.
+     */
+    INT32 Far = (INT32)(3 * U->L.Pitch) * 256;
+    INT32 HiDist = U->HiYTarget - U->HiY;
+    INT32 ScDist = U->ScrollTarget - U->Scroll;
+
+    if (HiDist < 0) HiDist = -HiDist;
+    if (ScDist < 0) ScDist = -ScDist;
+
+    INT32 Hi = UiApproach(
+        U->HiY, U->HiYTarget, Dt,
+        HiDist > Far ? UI_TAU_HIGHLIGHT / 2 : UI_TAU_HIGHLIGHT
+    );
+
+    if (Hi != U->HiY) {
+        U->HiY = Hi;
+        U->ListDirty = TRUE;
+    }
+
+    INT32 Sc = UiApproach(
+        U->Scroll, U->ScrollTarget, Dt,
+        ScDist > Far ? UI_TAU_SCROLL / 2 : UI_TAU_SCROLL
+    );
+
+    if (Sc != U->Scroll) {
+        U->Scroll = Sc;
+        U->ListDirty = TRUE;
+    }
+
+    INT32 Da = UiApproach(U->DescA, 255 * 256, Dt, UI_TAU_DESC);
+
+    if (Da != U->DescA) {
+        U->DescA = Da;
+        U->DescDirty = TRUE;
+    }
+
+    if (U->Status != NULL && U->NowUs >= U->StatusUntilUs) {
+        U->Status = NULL;
+        U->DescA = 60 * 256;
+        U->DescDirty = TRUE;
+    }
+}
+
+static BOOLEAN UiIsAnimating(const UI_STATE *U, const BOOT_MENU *Menu)
+{
+    if (UiIntroActive(U) || U->Status != NULL) {
+        return TRUE;
+    }
+
+    if (
+        U->HiY != U->HiYTarget ||
+        U->Scroll != U->ScrollTarget ||
+        U->DescA != 255 * 256
+    ) {
+        return TRUE;
+    }
+
+    for (UINTN i = 0; i < Menu->Count; i++) {
+
+        INT32 Target = (i == Menu->Selected) ? 255 * 256 : 0;
+
+        if (U->Row[i] != Target) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* Frame                                                               */
+/* ------------------------------------------------------------------ */
+
+static void UiRender(UI_STATE *U, BOOT_MENU *Menu)
+{
+    BOOLEAN Intro = UiIntroActive(U);
+
+    if (Intro || U->WasIntro) {
+
+        /* Everything fades in; the last frame draws the final state. */
+
+        UiRedrawContent(U, Menu);
+
+        U->ListDirty = FALSE;
+        U->DescDirty = FALSE;
+    }
+    else {
+
+        if (U->ListDirty) {
+            UiRedrawRect(U, Menu, &U->L.List);
+        }
+
+        if (U->DescDirty) {
+            UiRedrawRect(U, Menu, &U->L.Desc);
+        }
+
+        U->ListDirty = FALSE;
+        U->DescDirty = FALSE;
+    }
+
+    U->WasIntro = Intro;
+
     UiFlush(U);
 }
 
+static void UiResetAnimation(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UiRetarget(U, Menu);
+
+    U->HiY = U->HiYTarget;
+    U->Scroll = U->ScrollTarget;
+    U->DescA = 255 * 256;
+    U->Master = 255;
+
+    for (UINTN i = 0; i < BOOT_MENU_MAX_ENTRIES; i++) {
+        U->Row[i] = (i == Menu->Selected) ? 255 * 256 : 0;
+    }
+
+    U->ListDirty = FALSE;
+    U->DescDirty = FALSE;
+}
+
+/* Fade the whole menu to the background, then return. */
+
+static void UiOutro(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UINT64 Start = UiClockRead(U);
+
+    for (;;) {
+
+        U->NowUs = UiClockRead(U);
+
+        UINT64 T = U->NowUs - Start;
+
+        if (T >= UI_OUTRO_US) {
+            break;
+        }
+
+        U->Master = 255 - (UINT32)(T * 255 / UI_OUTRO_US);
+
+        UiRedrawContent(U, Menu);
+        UiFlush(U);
+        UiWait(U, TRUE);
+    }
+
+    U->Master = 0;
+
+    UiRedrawContent(U, Menu);
+    UiFlush(U);
+}
+
+/* Used after an external application returned: redo everything. */
+
+static void UiRecover(UI_STATE *U, BOOT_MENU *Menu)
+{
+    UiDrainKeys(U);
+
+    GraphicsClear(U->Gop, 0x00000000);
+
+    /* The other application may have changed the video mode. */
+
+    UiShadowInit(U);
+    UiComputeLayout(U, Menu);
+
+    UiClockUpdate(U);
+
+    U->IntroStartUs = U->NowUs;
+    U->WasIntro = TRUE;
+    U->LastUs = U->NowUs;
+    U->WasAnimating = TRUE;
+
+    UiResetAnimation(U, Menu);
+
+    UiRedrawScreen(U, Menu);
+    UiFlush(U);
+}
+
+/* Returns TRUE when the menu should hand over to the kernel. */
+
 static BOOLEAN UiActivate(
     EFI_HANDLE ImageHandle,
-    EFI_SYSTEM_TABLE *SystemTable,
     UI_STATE *U,
     BOOT_MENU *Menu
 )
 {
     BOOT_MENU_ENTRY *Entry = &Menu->Entries[Menu->Selected];
+    EFI_SYSTEM_TABLE *SystemTable = U->ST;
     EFI_STATUS Status;
 
     switch (Entry->Type) {
 
         case BOOT_ENTRY_ORIGIN:
 
-            /* Continue ORIGIN kernel loading */
+            gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+            UiOutro(U, Menu);
 
-            UiSetToast(U, L"LOADING ORIGIN KERNEL", COL_INFO, FALSE);
-            U->MessageTimer = 0xFFFF;
+            return TRUE;
 
-            UiFade(SystemTable, U, Menu, UI_OUTRO_FRAMES, FALSE);
+        case BOOT_ENTRY_ORIGIN_DEBUG:
+
+            gBootMode = ORIGIN_BOOT_MODE_DEBUG;
+            UiOutro(U, Menu);
 
             return TRUE;
 
         case BOOT_ENTRY_REBOOT:
 
-            UiSetToast(U, L"RESTARTING SYSTEM", COL_WARN, TRUE);
+            UiOutro(U, Menu);
 
             (void)BootActionReboot(SystemTable);
 
-            /* Only reached when the restart did not happen */
+            /* Only reached when the restart did not happen. */
 
-            UiSetToast(U, L"RESTART FAILED", COL_ERR, TRUE);
+            UiRecover(U, Menu);
+            UiSetStatus(U, L"RESTART FAILED", COL_ERR);
             break;
 
         case BOOT_ENTRY_SHUTDOWN:
 
-            UiSetToast(U, L"SHUTTING DOWN", COL_WARN, TRUE);
+            UiOutro(U, Menu);
 
             (void)BootActionShutdown(SystemTable);
 
-            UiSetToast(U, L"SHUTDOWN FAILED", COL_ERR, TRUE);
+            UiRecover(U, Menu);
+            UiSetStatus(U, L"SHUTDOWN FAILED", COL_ERR);
             break;
 
         case BOOT_ENTRY_FIRMWARE_SETTINGS:
 
-            UiSetToast(U, L"REQUESTING FIRMWARE SETUP", COL_INFO, TRUE);
-            Status = BootActionFirmwareSettings(SystemTable);
-            UiSetToast(U, L"FIRMWARE SETUP REQUEST FAILED", COL_ERR, TRUE);
-            (void)Status;
+            UiOutro(U, Menu);
+
+            (void)BootActionFirmwareSettings(SystemTable);
+
+            UiRecover(U, Menu);
+            UiSetStatus(U, L"FIRMWARE SETUP REQUEST FAILED", COL_ERR);
             break;
 
         case BOOT_ENTRY_EFI_APPLICATION:
 
-            UiSetToast(U, L"LAUNCHING EFI APPLICATION", COL_INFO, TRUE);
+            UiOutro(U, Menu);
 
             Status = BootActionLaunch(
                 ImageHandle,
@@ -2138,19 +1904,20 @@ static BOOLEAN UiActivate(
                 SystemTable
             );
 
+            UiRecover(U, Menu);
+
             if (Status == EFI_SUCCESS) {
-                UiSetToast(U, L"APPLICATION EXITED", COL_OK, FALSE);
+                UiSetStatus(U, L"APPLICATION EXITED", COL_OK);
             }
             else {
-                UiSetToast(U, L"EFI APPLICATION LAUNCH FAILED", COL_ERR, FALSE);
+                UiSetStatus(U, L"APPLICATION FAILED TO START", COL_ERR);
             }
 
-            UiRecover(SystemTable, U, Menu);
             break;
 
         case BOOT_ENTRY_FIRMWARE:
 
-            UiSetToast(U, L"STARTING FIRMWARE BOOT ENTRY", COL_INFO, TRUE);
+            UiOutro(U, Menu);
 
             Status = BootActionLaunchDevicePath(
                 ImageHandle,
@@ -2158,56 +1925,29 @@ static BOOLEAN UiActivate(
                 SystemTable
             );
 
+            UiRecover(U, Menu);
+
             if (Status == EFI_SUCCESS) {
-                UiSetToast(U, L"BOOT APPLICATION RETURNED", COL_OK, FALSE);
+                UiSetStatus(U, L"BOOT ENTRY RETURNED", COL_OK);
             }
             else {
-                UiSetToast(U, L"FIRMWARE ENTRY FAILED TO START", COL_ERR, FALSE);
+                UiSetStatus(U, L"BOOT ENTRY FAILED TO START", COL_ERR);
             }
 
-            /* Rebuild the screen if the selected EFI app returns. */
-            UiRecover(SystemTable, U, Menu);
             break;
 
         default:
 
-            UiSetToast(U, L"UNSUPPORTED BOOT OPTION", COL_WARN, TRUE);
+            UiSetStatus(U, L"UNSUPPORTED BOOT OPTION", COL_WARN);
             break;
     }
 
     return FALSE;
 }
 
-#if UI_DEBUG
-static void UiDrawDebug(UI_STATE *U)
-{
-    CHAR16 B[48];
-    UINTN N = 0;
-    const CHAR16 *Mode = U->Shadow ? L"BACKBUFFER" : L"DIRECT";
-
-    while (*Mode) {
-        B[N++] = *Mode++;
-    }
-
-    B[N++] = L' ';
-    B[N++] = L'L';
-    B[N++] = L'A';
-    B[N++] = L'T';
-    B[N++] = L'E';
-    B[N++] = L' ';
-    N += UiUtoa(B + N, gUiLate);
-    B[N++] = L'/';
-    N += UiUtoa(B + N, gUiFrames);
-    B[N] = L'\0';
-
-    UiRect(U, 0, 0, 200, 12, COL_BG_TOP);
-    UiText(U, 4, 2, B, 196, COL_WARN, 1);
-    UiMark(U, 0, 0, 200, 12);
-
-    gUiFrames = 0;
-    gUiLate = 0;
-}
-#endif
+/* ------------------------------------------------------------------ */
+/* Entry point                                                         */
+/* ------------------------------------------------------------------ */
 
 EFI_STATUS BootMenuRun(
     EFI_HANDLE ImageHandle,
@@ -2217,6 +1957,8 @@ EFI_STATUS BootMenuRun(
 {
     if (
         SystemTable == NULL ||
+        SystemTable->BootServices == NULL ||
+        SystemTable->ConIn == NULL ||
         Gop == NULL ||
         Gop->Mode == NULL ||
         Gop->Mode->Info == NULL
@@ -2232,66 +1974,34 @@ EFI_STATUS BootMenuRun(
     Menu.Count = 0;
     Menu.Selected = 0;
 
+    gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+
     /*
-       Add built-in options first.
+     * Built-in choices come first so they are always present, even
+     * when many EFI applications are discovered afterwards.
+     */
 
-       This reserves room for ORIGIN, Restart and Shutdown
-       even when many EFI applications are discovered.
-    */
+    AddMenuEntry(&Menu, L"BOOT ORIGIN OS", BOOT_ENTRY_ORIGIN);
+    AddMenuEntry(&Menu, L"BOOT ORIGIN OS - DEBUG MODE",
+                 BOOT_ENTRY_ORIGIN_DEBUG);
+    AddMenuEntry(&Menu, L"RESTART", BOOT_ENTRY_REBOOT);
+    AddMenuEntry(&Menu, L"SHUTDOWN", BOOT_ENTRY_SHUTDOWN);
+    AddMenuEntry(&Menu, L"FIRMWARE SETUP", BOOT_ENTRY_FIRMWARE_SETTINGS);
 
-    AddMenuEntry(
-        &Menu,
-        L"ORIGIN OS",
-        BOOT_ENTRY_ORIGIN
-    );
+    /* Firmware BootOrder entries and fallback EFI applications. */
 
-    AddMenuEntry(
-        &Menu,
-        L"RESTART",
-        BOOT_ENTRY_REBOOT
-    );
+    Status = BootDiscoveryScan(SystemTable, &Menu);
 
-    AddMenuEntry(
-        &Menu,
-        L"SHUTDOWN",
-        BOOT_ENTRY_SHUTDOWN
-    );
-
-    AddMenuEntry(
-        &Menu,
-        L"FIRMWARE SETUP",
-        BOOT_ENTRY_FIRMWARE_SETTINGS
-    );
-
-    /* Discover firmware BootOrder entries and fallback EFI applications */
-
-    Status = BootDiscoveryScan(
-        SystemTable,
-        &Menu
-    );
-
-    if (
-        Status != EFI_SUCCESS &&
-        Status != EFI_NOT_FOUND
-    ) {
+    if (Status != EFI_SUCCESS && Status != EFI_NOT_FOUND) {
         return Status;
     }
 
-    /* Initialise UI state */
+    /* Initialise the UI state. */
 
     Ui.Gop = Gop;
-    Ui.Target = Gop;
     Ui.ST = SystemTable;
-    Ui.Fade = 255;
-    Ui.Frame = 0;
-    Ui.FirstVisible = 0;
-    Ui.DetailFade = 255;
-    Ui.Message = NULL;
-    Ui.MessageColor = COL_INFO;
-    Ui.MessageTimer = 0;
+    Ui.Status = NULL;
     Ui.DirtyCount = 0;
-
-    /* Intro */
 
     Status = GraphicsClear(Gop, 0x00000000);
 
@@ -2301,39 +2011,57 @@ EFI_STATUS BootMenuRun(
 
     UiShadowInit(&Ui);
     UiComputeLayout(&Ui, &Menu);
-    UiEnsureVisible(&Ui, &Menu);
+    UiClockInit(&Ui);
+    UiTimerStart(&Ui);
+    UiDrainKeys(&Ui);
 
-    Ui.PillTarget = UiPillTarget(&Ui, &Menu);
-    Ui.PillY = Ui.PillTarget;
+    UiClockUpdate(&Ui);
 
-    UiTimerStart(SystemTable);
+    Ui.IntroStartUs = Ui.NowUs;
+    Ui.LastUs = Ui.NowUs;
+    Ui.WasIntro = TRUE;
+    Ui.WasAnimating = TRUE;
 
-    if (UI_INTRO_FRAMES > 0) {
-        Ui.Fade = 0;
-        UiFade(SystemTable, &Ui, &Menu, UI_INTRO_FRAMES, TRUE);
-    }
-    else {
-        UiDrawAll(&Ui, &Menu);
-        UiFlush(&Ui);
-    }
+    UiResetAnimation(&Ui, &Menu);
 
-    while (1) {
+    /* First frame: background everywhere, content at zero opacity. */
 
-        UINTN SelBefore = Menu.Selected;
-        UINTN FirstBefore = Ui.FirstVisible;
+    UiRedrawScreen(&Ui, &Menu);
+    UiFlush(&Ui);
+
+    for (;;) {
+
+        UiClockUpdate(&Ui);
+
+        /*
+         * Time since the previous frame. After an idle period the
+         * previous frame is long ago, so one nominal frame is used
+         * instead; otherwise the first step of a new motion would jump.
+         */
+
+        UINT64 Delta = Ui.NowUs - Ui.LastUs;
+        UINT32 Dt = Ui.WasAnimating
+            ? (Delta > UI_FRAME_MAX_US ? UI_FRAME_MAX_US : (UINT32)Delta)
+            : UI_FRAME_US;
+
+        Ui.LastUs = Ui.NowUs;
+
+        if (Dt == 0) {
+            Dt = 1;
+        }
+
+        /* Input */
 
         BOOLEAN Activate = FALSE;
+        UINTN SelBefore = Menu.Selected;
         UINT32 Polled = 0;
-
         EFI_INPUT_KEY Key;
 
-        while (
-            Polled < 8 &&
-            UiPollKey(SystemTable, &Key) == EFI_SUCCESS
-        ) {
+        while (Polled < 16 && UiPollKey(&Ui, &Key) == EFI_SUCCESS) {
+
             Polled++;
 
-            UINTN Page = Ui.L.VisibleRows;
+            UINTN Page = Ui.L.Visible;
 
             if (Key.ScanCode == EFI_SCAN_DOWN) {
 
@@ -2348,15 +2076,12 @@ EFI_STATUS BootMenuRun(
                 }
             }
             else if (Key.ScanCode == UI_SCAN_HOME) {
-
                 Menu.Selected = 0;
             }
             else if (Key.ScanCode == UI_SCAN_END) {
-
                 Menu.Selected = Menu.Count - 1;
             }
             else if (Key.ScanCode == UI_SCAN_PGUP) {
-
                 Menu.Selected =
                     Menu.Selected > Page ? Menu.Selected - Page : 0;
             }
@@ -2377,108 +2102,34 @@ EFI_STATUS BootMenuRun(
             }
         }
 
-        BOOLEAN SelChanged = (Menu.Selected != SelBefore);
-        BOOLEAN Scrolled = FALSE;
-        BOOLEAN PillMoved = FALSE;
-
-        if (SelChanged) {
-
-            UiEnsureVisible(&Ui, &Menu);
-
-            Scrolled = (Ui.FirstVisible != FirstBefore);
-
-            Ui.PillTarget = UiPillTarget(&Ui, &Menu);
-
-            /* Restart the details fade from a partial value so the
-               text never blinks out while a key is held down */
-
-            Ui.DetailFade = UI_DETAIL_START;
-
-            UiDrawCounter(&Ui, &Menu);
-        }
-
-        if (Scrolled) {
-
-            /* List window moved: redraw it in one go */
-
-            Ui.PillY = Ui.PillTarget;
-            PillMoved = TRUE;
-
-            UiDrawListAll(&Ui, &Menu);
-            UiDrawScrollbar(&Ui, &Menu);
-        }
-        else {
-            PillMoved = UiStepPill(&Ui, &Menu);
+        if (Menu.Selected != SelBefore) {
+            UiOnSelectionChanged(&Ui, &Menu);
         }
 
         if (Activate) {
 
-            UiFlush(&Ui);
+            if (UiActivate(ImageHandle, &Ui, &Menu)) {
 
-            if (UiActivate(ImageHandle, SystemTable, &Ui, &Menu)) {
-
-                UiFlush(&Ui);
-                UiTimerStop(SystemTable);
+                UiTimerStop(&Ui);
                 UiShadowFree(&Ui);
 
                 return EFI_SUCCESS;
             }
+
+            /* The action took time and rebuilt the screen. */
+
+            UiClockUpdate(&Ui);
+            Ui.LastUs = Ui.NowUs;
+            Dt = UI_FRAME_US;
         }
 
-        Ui.Frame++;
+        /* Animate, draw, show */
 
-        /* While the user is navigating, spend the whole frame on
-           the pill and details; ambient animation resumes after. */
+        UiAnimate(&Ui, &Menu, Dt);
+        UiRender(&Ui, &Menu);
 
-        BOOLEAN Busy = PillMoved || SelChanged || (Polled > 0);
+        Ui.WasAnimating = UiIsAnimating(&Ui, &Menu);
 
-        if (!Busy) {
-
-            UiDrawShine(&Ui);
-            UiDrawPulse(&Ui);
-
-            /* Big screens: the sphere is expensive, update it less */
-
-            UINT32 SphereEvery =
-                ((UINT64)Ui.L.ScreenW * Ui.L.ScreenH > 2500000ULL)
-                ? 4
-                : UI_SPHERE_EVERY;
-
-            if ((Ui.Frame % SphereEvery) == 0) {
-                UiDrawSphere(&Ui);
-            }
-        }
-
-#if UI_DEBUG
-        if (gUiFrames >= 60) {
-            UiDrawDebug(&Ui);
-        }
-#endif
-
-        if (Ui.DetailFade < 255) {
-
-            Ui.DetailFade += UI_DETAIL_STEP;
-
-            if (Ui.DetailFade > 255) {
-                Ui.DetailFade = 255;
-            }
-
-            UiDrawDetails(&Ui, &Menu);
-        }
-
-        if (Ui.Message != NULL) {
-
-            if (Ui.MessageTimer > 0) {
-                Ui.MessageTimer--;
-            }
-
-            if (Ui.MessageTimer == 0) {
-                Ui.Message = NULL;
-                UiDrawToast(&Ui);
-            }
-        }
-
-        UiFlush(&Ui);
-        UiWaitFrame(SystemTable);
+        UiWait(&Ui, Ui.WasAnimating);
     }
 }

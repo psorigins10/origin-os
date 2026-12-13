@@ -126,4 +126,12 @@ EFI_STATUS GraphicsDrawString(
     UINT32 Scale
 );
 
+/*
+ * Return the five glyph columns of a character.
+ *
+ * Each byte is one column, bit 0 is the top row of the 5x7 cell.
+ * Characters that have no glyph return the '?' glyph.
+ */
+const UINT8 *GraphicsGlyphColumns(CHAR16 Character);
+
 #endif

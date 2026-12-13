@@ -17,6 +17,7 @@
 
 #include <boot/boot_info.h>
 #include <boot/boot_manager.h>
+#include <boot/boot_menu.h>
 #include <boot/exit_boot_services.h>
 #include <boot/kernel_loader.h>
 #include <console/console.h>
@@ -185,11 +186,15 @@ EFI_STATUS BootFlowRun(
      * must begin after UEFI Boot Services have been terminated.
      */
     UINT64 KernelEntryPoint = 0;
+    UINT64 KernelPhysBase = 0;
+    UINT64 KernelPhysSize = 0;
 
     Status = KernelLoadFromBootDevice(
         ImageHandle,
         SystemTable,
-        &KernelEntryPoint
+        &KernelEntryPoint,
+        &KernelPhysBase,
+        &KernelPhysSize
     );
 
     if (Status != EFI_SUCCESS) {
@@ -204,14 +209,25 @@ EFI_STATUS BootFlowRun(
     /*
      * Construct the boot information structure.
      *
-     * This structure carries platform information, including
-     * graphics information, from the UEFI environment to the kernel.
+     * Everything the kernel needs from the firmware is collected here
+     * while Boot Services are still available: framebuffer, ACPI and
+     * SMBIOS pointers, firmware identity, Secure Boot state, RTC time,
+     * entropy, the kernel placement and the boot mode picked in the
+     * menu.
      */
+    BOOT_INFO_PARAMS BootParams;
+
+    BootParams.BootMode = BootMenuGetBootMode();
+    BootParams.KernelPhysBase = KernelPhysBase;
+    BootParams.KernelPhysSize = KernelPhysSize;
+    BootParams.KernelEntry = KernelEntryPoint;
+
     ORIGIN_BOOT_INFO *BootInfo = NULL;
 
     Status = BootInfoCreate(
         SystemTable,
         Gop,
+        &BootParams,
         &BootInfo
     );
 
@@ -232,6 +248,7 @@ EFI_STATUS BootFlowRun(
 
     UINTN FinalMapSize = 0;
     UINTN FinalDescriptorSize = 0;
+    UINT32 FinalDescriptorVersion = 0;
 
     DEBUG_PRINT(
         L"Exiting UEFI Boot Services...\r\n",
@@ -250,7 +267,8 @@ EFI_STATUS BootFlowRun(
         SystemTable,
         &FinalMap,
         &FinalMapSize,
-        &FinalDescriptorSize
+        &FinalDescriptorSize,
+        &FinalDescriptorVersion
     );
 
     if (Status != EFI_SUCCESS) {
@@ -275,6 +293,7 @@ EFI_STATUS BootFlowRun(
     BootInfo->memory_map_size = (uint64_t)FinalMapSize;
     BootInfo->memory_descriptor_size =
         (uint64_t)FinalDescriptorSize;
+    BootInfo->memory_descriptor_version = FinalDescriptorVersion;
 
     /*
      * Disable maskable interrupts before transferring control

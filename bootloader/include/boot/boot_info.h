@@ -21,19 +21,39 @@
 #include <uefi/protocols/efi_graphics_output.h>
 
 /*
- * Allocate and initialize the boot information structure.
+ * Values the boot flow already knows when it builds the boot
+ * information and that cannot be discovered from the firmware.
  *
- * Initializes fields available before ExitBootServices.
- * Memory-map fields that require the final firmware memory map
- * are populated later in the boot flow.
+ * BootMode is ORIGIN_BOOT_MODE_NORMAL or ORIGIN_BOOT_MODE_DEBUG.
+ * KernelPhysBase and KernelPhysSize describe the loaded kernel image.
+ * KernelEntry is the address the bootloader will jump to.
+ */
+typedef struct {
+    UINT32 BootMode;
+    UINT64 KernelPhysBase;
+    UINT64 KernelPhysSize;
+    UINT64 KernelEntry;
+} BOOT_INFO_PARAMS;
+
+/*
+ * Allocate and fill the boot information structure.
+ *
+ * Everything that can be read while UEFI Boot Services are still
+ * running is collected here: framebuffer, ACPI and SMBIOS pointers,
+ * firmware identity, Secure Boot state, RTC time, entropy and the
+ * command line. The memory-map fields stay zero because the final map
+ * only exists after the ExitBootServices step.
  *
  * SystemTable provides access to UEFI services.
- * Gop supplies the graphics output configuration.
- * BootInfo receives the allocated boot information structure.
+ * Gop supplies the graphics output configuration (may be NULL, in
+ * which case the framebuffer flag stays clear).
+ * Params carries the boot mode and kernel image placement.
+ * BootInfo receives the allocated structure.
  */
 EFI_STATUS BootInfoCreate(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop,
+    const BOOT_INFO_PARAMS *Params,
     ORIGIN_BOOT_INFO **BootInfo
 );
 

@@ -45,14 +45,20 @@
  * @param KernelFile     Pointer to the in-memory ELF image.
  * @param KernelFileSize Size of the ELF image in bytes.
  * @param EntryPoint     Receives the ELF entry-point address.
+ * @param PhysBase       Optionally receives the page-aligned physical
+ *                       base of the loaded image (may be NULL).
+ * @param PhysSize       Optionally receives the page-aligned size of
+ *                       the loaded image in bytes (may be NULL).
  *
  * @return EFI_SUCCESS on success, or an EFI error status on failure.
  */
-EFI_STATUS LoadKernel(
+EFI_STATUS LoadKernelImage(
     EFI_SYSTEM_TABLE *SystemTable,
     VOID *KernelFile,
     UINTN KernelFileSize,
-    UINT64 *EntryPoint
+    UINT64 *EntryPoint,
+    UINT64 *PhysBase,
+    UINT64 *PhysSize
 )
 {
     /*
@@ -556,10 +562,41 @@ EFI_STATUS LoadKernel(
      */
     *EntryPoint = Header->e_entry;
 
+    if (PhysBase != NULL) {
+        *PhysBase = AlignedLoadBase;
+    }
+
+    if (PhysSize != NULL) {
+        *PhysSize = LoadSize;
+    }
+
     Print(
         L"ELF: kernel loaded successfully\r\n",
         SystemTable
     );
 
     return EFI_SUCCESS;
+}
+
+/**
+ * Load an ELF64 kernel image and retrieve only its entry point.
+ *
+ * Convenience wrapper around LoadKernelImage() for callers that do
+ * not need the physical placement of the image.
+ */
+EFI_STATUS LoadKernel(
+    EFI_SYSTEM_TABLE *SystemTable,
+    VOID *KernelFile,
+    UINTN KernelFileSize,
+    UINT64 *EntryPoint
+)
+{
+    return LoadKernelImage(
+        SystemTable,
+        KernelFile,
+        KernelFileSize,
+        EntryPoint,
+        NULL,
+        NULL
+    );
 }
