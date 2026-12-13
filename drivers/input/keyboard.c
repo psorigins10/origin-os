@@ -20,13 +20,12 @@
 #include "origin/drivers/input/keyboard.h"
 #include "origin/drivers/input/ps2.h"
 #include "origin/log/log.h"
-#include "origin/printk/printk.h"
 
 /*
- * Keyboard logging is controlled by the KBD log channel (CMake log
- * presets): decoded key presses are DEBUG and raw scancode bytes are
- * TRACE. Typing echo is separate: it is a feature, not a log, and is
- * controlled by ORIGIN_KEYBOARD_ECHO (CMake option of the same name).
+ * Keyboard logging goes to the "keyboard" log component: decoded key
+ * presses are DEBUG and raw scancode bytes are
+ * TRACE. Decoded characters are queued for the kernel shell, which
+ * echoes them; this driver prints nothing itself.
  */
 
 #define KBD_BUFFER_SIZE     128U
@@ -147,25 +146,6 @@ static const char *key_label(char character, char scratch[4])
     }
 
     return scratch;
-}
-
-static void echo(char character)
-{
-#if ORIGIN_KEYBOARD_ECHO
-    char text[2];
-
-    /* The console handles Enter, Backspace and Tab; other control
-     * characters (Esc, Ctrl+letter) have no glyph and are not echoed. */
-    if (character == '\n' || character == '\b' || character == '\t' ||
-        (character >= ' ' && character <= '~'))
-    {
-        text[0] = character;
-        text[1] = '\0';
-        printk(text);
-    }
-#else
-    (void)character;
-#endif
 }
 
 void keyboard_handle_byte(uint8_t byte)
@@ -303,5 +283,4 @@ void keyboard_handle_byte(uint8_t byte)
 
     /* Interactive typing returns the terminal to its live output. */
     console_scroll_to_bottom();
-    echo(character);
 }
