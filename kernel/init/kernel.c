@@ -32,6 +32,7 @@
 #include "origin/drivers/input/mouse.h"
 #include "origin/tests/memory/memory_map_dump.h"
 #include "origin/log/log.h"
+#include "origin/shell/shell.h"
 
 /**
  * Halt the processor when early kernel initialization fails.
@@ -59,16 +60,15 @@ static _Noreturn void boot_error_early(const char *message)
     kernel_halt();
 }
 
-/*
- * Report a boot failure once the console is up. The message goes to the
- * screen and the serial port no matter which log sinks the build chose.
- */
+/* Report a boot failure once the console is up: screen and serial. */
 static _Noreturn void boot_error(const char *message)
 {
-    origin_log_emergency();
     printk_color("BOOT ERROR: ", ORIGIN_COLOR_RED);
     printk_color(message, ORIGIN_COLOR_RED);
     printk_color("\n", ORIGIN_COLOR_RED);
+    serial_write("BOOT ERROR: ");
+    serial_write(message);
+    serial_write("\n");
     console_flush();
     kernel_halt();
 }
@@ -80,10 +80,9 @@ static _Noreturn void boot_error(const char *message)
  * initializes the kernel's early memory, display, and interrupt
  * infrastructure.
  *
- * Every step is reported through the KLOG_* channels. Which of those
- * messages are compiled in, and where they are shown (screen, serial
- * or both), is chosen when the kernel is built; see the CMake log
- * presets in cmake/LogPresets.cmake.
+ * Every step is recorded with KLOG_* in a per-component log. Nothing
+ * is printed during boot; inspect the logs from the kernel shell with
+ * "log list" and "log show <component> --qemu|--console|--screen".
  *
  * @param BootInfo Boot information describing the resources provided
  *                 by the bootloader.
@@ -106,8 +105,8 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
         boot_error_early("Unsupported boot protocol version");
 
     /*
-     * Bring up the framebuffer console before anything else, so that
-     * every log line from here on can reach the screen. The screen is
+     * Bring up the framebuffer console before anything else so that
+     * the shell and early diagnostics can reach the screen. The screen is
      * cleared exactly once, here, and never again: clearing later would
      * erase the boot log.
      */
@@ -122,8 +121,6 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
         3,
         ORIGIN_COLOR_WHITE
     );
-
-    origin_log_print_config();
 
     {
         uint32_t columns;
@@ -174,7 +171,7 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
               (unsigned long)memory_map_info.conventional_region_count,
               (unsigned long)(memory_map_info.conventional_bytes >> 20));
 
-    /* Print the imported memory map (INFO totals, DEBUG per descriptor). */
+    /* Record the imported memory map (view: "log show memory"). */
     origin_test_dump_memory_map(BootInfo);
 
     /*
@@ -213,10 +210,13 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     printk("READY\n");
     printk("Kernel initialized successfully.\n");
     printk_color("System ready.\n", ORIGIN_COLOR_GREEN);
+    printk_color("Type 'help' for commands or 'log list' to inspect "
+                 "kernel logs.\n\n", ORIGIN_COLOR_GRAY);
 
     KLOG_INFO(BOOT, "ORIGIN OS: READY to launch");
 
-    /* Paint everything logged so far before interrupts start. */
+    /* Start the command line and paint everything before interrupts. */
+    shell_init();
     console_flush();
 
     /*
@@ -234,11 +234,13 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
         __asm__ volatile ("hlt");
 
         /*
-         * Interrupt handlers only queue log lines; write them out first,
-         * then apply queued mouse-wheel and keyboard scroll requests and
-         * repaint the console.
+         * Interrupt handlers only record log lines and queue keys and
+         * scroll requests. Here, with interrupts enabled, stream watched
+         * logs, run the shell on typed characters, then apply scrolling
+         * and repaint the console.
          */
         origin_log_flush();
+        shell_service();
         console_service();
     }
 }
