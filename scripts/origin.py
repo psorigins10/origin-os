@@ -356,6 +356,14 @@ def launch_qemu(
         f"format=raw,file={esp_image}",
     ])
 
+    # ORIGIN_USB=1 attaches a USB keyboard and mouse to test the xHCI driver.
+    if os.environ.get("ORIGIN_USB"):
+        command.extend([
+            "-device", "qemu-xhci",
+            "-device", "usb-kbd",
+            "-device", "usb-mouse",
+        ])
+
     command.extend(serial_arguments(serial, serial_file))
 
     if headless:
