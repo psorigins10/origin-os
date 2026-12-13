@@ -12,7 +12,7 @@ promise.
   with Backspace line editing. See `docs/development/kernel-shell.md`.
 - Runtime log inspection: every kernel log line is recorded per component
   (boot, memory, cpu, irq, timer, ps2, keyboard, mouse, video, console,
-  serial). `log list`, `log show <component|all> [--qemu|--console|--screen]
+  serial). `log list`, `log show <component|all> [--display|--serial|--both]
   [--level L] [-n N]`, `log watch`, `log unwatch`, `log clear`, and a
   `log` mode that drops the `log` prefix.
 - `KLOG_ERROR/WARN/INFO/DEBUG/TRACE` logging API (IRQ-safe) and a
