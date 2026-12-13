@@ -29,8 +29,10 @@
  */
 
 #define KBD_BUFFER_SIZE     128U
+#define KBD_CMD_RESET       0xFF
 #define KBD_CMD_ENABLE_SCAN 0xF4
 #define KBD_RESPONSE_ACK    0xFA
+#define KBD_RESPONSE_BAT_OK 0xAA
 
 /* Scancode set 1, US layout, keys 0x00-0x39. */
 static const char scancode_lower[] =
@@ -110,13 +112,46 @@ bool keyboard_read_char(char *character)
 
 bool keyboard_init(void)
 {
-    uint8_t response;
+    uint8_t response = 0;
 
-    if (!ps2_write_kbd(KBD_CMD_ENABLE_SCAN))
+    /*
+     * Reset the device before enabling scanning. Some real keyboards
+     * power up in a state that does not accept F4 until reset; relying
+     * on the emulator's clean power-on state made that failure invisible.
+     */
+    if (!ps2_write_kbd(KBD_CMD_RESET))
+    {
+        KLOG_WARN(KBD, "could not send keyboard reset command");
         return false;
+    }
 
-    return ps2_read_data(&response, ORIGIN_PS2_TIMEOUT_NORMAL) &&
-           response == KBD_RESPONSE_ACK;
+    if (!ps2_read_data(&response, ORIGIN_PS2_TIMEOUT_NORMAL) ||
+        response != KBD_RESPONSE_ACK)
+    {
+        KLOG_WARN(KBD, "keyboard reset was not acknowledged (response 0x%02x)",
+                  (unsigned)response);
+        return false;
+    }
+
+    if (!ps2_read_data(&response, ORIGIN_PS2_TIMEOUT_RESET) ||
+        response != KBD_RESPONSE_BAT_OK)
+    {
+        KLOG_WARN(KBD, "keyboard self-test failed or timed out (response 0x%02x)",
+                  (unsigned)response);
+        return false;
+    }
+
+    if (!ps2_write_kbd(KBD_CMD_ENABLE_SCAN) ||
+        !ps2_read_data(&response, ORIGIN_PS2_TIMEOUT_NORMAL) ||
+        response != KBD_RESPONSE_ACK)
+    {
+        KLOG_WARN(KBD, "keyboard did not acknowledge scanning enable (0x%02x)",
+                  (unsigned)response);
+        return false;
+    }
+
+    KLOG_INFO(KBD, "PS/2 keyboard reset, self-test and scanning enabled");
+    return true;
 }
 
 /* Human-readable name of a decoded key for log lines. */

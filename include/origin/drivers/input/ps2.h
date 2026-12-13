@@ -21,7 +21,7 @@
 
 /* Polling limits, measured in status-port reads. */
 #define ORIGIN_PS2_TIMEOUT_NORMAL 100000U
-#define ORIGIN_PS2_TIMEOUT_RESET  1000000U
+#define ORIGIN_PS2_TIMEOUT_RESET  50000000U
 
 /*
  * Initializes the i8042 PS/2 controller with its IRQs still disabled.

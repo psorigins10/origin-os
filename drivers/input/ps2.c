@@ -235,24 +235,48 @@ void ps2_start(bool keyboard_ok, bool mouse_ok)
     ps2_flush();
 
     if (!read_config(&config))
+    {
+        KLOG_ERROR(PS2, "could not read controller configuration; input IRQs remain disabled");
         return;
+    }
 
-    config &= (uint8_t)~(PS2_CFG_KBD_CLOCK_OFF | PS2_CFG_AUX_CLOCK_OFF);
+    /* Register handlers before enabling device IRQ generation. */
+    if (keyboard_ok && !irq_register((uint8_t)PS2_IRQ_KEYBOARD, ps2_irq))
+    {
+        KLOG_ERROR(PS2, "could not register keyboard IRQ 1");
+        keyboard_ok = false;
+    }
 
+    if (mouse_ok && !irq_register((uint8_t)PS2_IRQ_MOUSE, ps2_irq))
+    {
+        KLOG_ERROR(PS2, "could not register mouse IRQ 12");
+        mouse_ok = false;
+    }
+
+    config &= (uint8_t)~(PS2_CFG_KBD_IRQ | PS2_CFG_AUX_IRQ);
     if (keyboard_ok)
         config |= PS2_CFG_KBD_IRQ;
-
     if (mouse_ok)
         config |= PS2_CFG_AUX_IRQ;
 
-    if (!write_config(config))
-        return;
-
+    /* Keep an unavailable device's clock disabled. */
     if (keyboard_ok)
-        irq_register((uint8_t)PS2_IRQ_KEYBOARD, ps2_irq);
+        config &= (uint8_t)~PS2_CFG_KBD_CLOCK_OFF;
+    else
+        config |= PS2_CFG_KBD_CLOCK_OFF;
 
     if (mouse_ok)
-        irq_register((uint8_t)PS2_IRQ_MOUSE, ps2_irq);
+        config &= (uint8_t)~PS2_CFG_AUX_CLOCK_OFF;
+    else
+        config |= PS2_CFG_AUX_CLOCK_OFF;
+
+    if (!write_config(config))
+    {
+        KLOG_ERROR(PS2, "could not enable controller IRQs; keyboard=%s mouse=%s",
+                   keyboard_ok ? "ready" : "off",
+                   mouse_ok ? "ready" : "off");
+        return;
+    }
 
     KLOG_INFO(PS2, "interrupts enabled: keyboard=%s mouse=%s",
               keyboard_ok ? "yes" : "no", mouse_ok ? "yes" : "no");
