@@ -16,10 +16,9 @@
 #include <stdarg.h>
 
 #include "origin/printk/printk.h"
+#include "origin/console/console.h"
 #include "origin/lib/format.h"
-#include "origin/log/log.h"
 
-/* Large enough for a long diagnostic line; longer output is truncated. */
 #define PRINTK_BUFFER_SIZE 256U
 
 /**
@@ -29,7 +28,7 @@
  */
 void printk(const char *message)
 {
-    origin_log_raw(message, ORIGIN_COLOR_WHITE);
+    console_writeLine(message, ORIGIN_COLOR_WHITE);
 }
 
 /**
@@ -40,7 +39,7 @@ void printk(const char *message)
  */
 void printk_color(const char *message, origin_color_t color)
 {
-    origin_log_raw(message, color);
+    console_writeLine(message, color);
 }
 
 void printkf_color(origin_color_t color, const char *format, ...)
@@ -52,7 +51,7 @@ void printkf_color(origin_color_t color, const char *format, ...)
     origin_vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
 
-    origin_log_raw(buffer, color);
+    console_writeLine(buffer, color);
 }
 
 void printkf(const char *format, ...)
@@ -64,5 +63,5 @@ void printkf(const char *format, ...)
     origin_vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
 
-    origin_log_raw(buffer, ORIGIN_COLOR_WHITE);
+    console_writeLine(buffer, ORIGIN_COLOR_WHITE);
 }
