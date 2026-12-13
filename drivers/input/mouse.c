@@ -146,7 +146,7 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height)
     if (!aux_command(MOUSE_CMD_RESET))
     {
         KLOG_WARN(MOUSE, "no PS/2 mouse detected "
-                         "(a USB mouse needs a USB driver)");
+                         "(USB mice are handled separately)");
         return false;
     }
 
@@ -193,6 +193,38 @@ static void log_buttons(void)
               (int)state.x, (int)state.y);
 }
 
+void mouse_apply(int32_t dx, int32_t dy, int32_t wheel, uint8_t buttons)
+{
+    uint8_t previous_buttons = state.buttons;
+
+    /* Screen coordinates: +x is right, +y is down. */
+    state.x = clamp(state.x + dx, bound_width);
+    state.y = clamp(state.y + dy, bound_height);
+    state.buttons = buttons;
+
+    /*
+     * The wheel counter is positive for wheel-up. Queue scrolling
+     * only; console_service() performs framebuffer rendering later.
+     */
+    if (wheel != 0)
+    {
+        state.wheel += wheel;
+        console_scroll(wheel * ORIGIN_MOUSE_SCROLL_LINES);
+
+        KLOG_DEBUG(MOUSE, "wheel %s by %d (total %d)",
+                   wheel > 0 ? "up" : "down",
+                   (int)(wheel > 0 ? wheel : -wheel),
+                   (int)state.wheel);
+    }
+
+    if (buttons != previous_buttons)
+        log_buttons();
+
+    if (dx != 0 || dy != 0)
+        KLOG_TRACE(MOUSE, "move dx=%d dy=%d -> x=%d y=%d",
+                   (int)dx, (int)dy, (int)state.x, (int)state.y);
+}
+
 static void process_packet(void)
 {
     uint8_t flags = packet[0];
@@ -213,8 +245,7 @@ static void process_packet(void)
     int32_t dx = (int32_t)packet[1] - (int32_t)(((uint32_t)flags << 4) & 0x100U);
     int32_t dy = (int32_t)packet[2] - (int32_t)(((uint32_t)flags << 3) & 0x100U);
 
-    uint8_t previous_buttons = state.buttons;
-    int32_t previous_wheel = state.wheel;
+    int32_t wheel_delta = 0;
     uint8_t buttons = flags & 0x07U;
 
     if (packet_size == 4)
@@ -233,7 +264,7 @@ static void process_packet(void)
              * driver's public convention is the opposite (+ = up), so
              * the hardware value is negated.
              */
-            state.wheel -= wheel;
+            wheel_delta = -wheel;
 
             if ((packet[3] & 0x10U) != 0)
                 buttons |= ORIGIN_MOUSE_BUTTON_BACK;
@@ -244,36 +275,12 @@ static void process_packet(void)
         else
         {
             /* Signed 8-bit Z axis; negated as explained above. */
-            state.wheel -= (int8_t)packet[3];
+            wheel_delta = -(int32_t)(int8_t)packet[3];
         }
     }
 
     /* PS/2 reports "up" as positive Y; screen coordinates grow downward. */
-    state.x = clamp(state.x + dx, bound_width);
-    state.y = clamp(state.y - dy, bound_height);
-    state.buttons = buttons;
-
-    /*
-     * The public wheel counter is positive for wheel-up. Queue scrolling
-     * only; console_service() performs framebuffer rendering later.
-     */
-    int32_t wheel_delta = state.wheel - previous_wheel;
-    if (wheel_delta != 0)
-    {
-        console_scroll(wheel_delta * ORIGIN_MOUSE_SCROLL_LINES);
-
-        KLOG_DEBUG(MOUSE, "wheel %s by %d (total %d)",
-                   wheel_delta > 0 ? "up" : "down",
-                   (int)(wheel_delta > 0 ? wheel_delta : -wheel_delta),
-                   (int)state.wheel);
-    }
-
-    if (buttons != previous_buttons)
-        log_buttons();
-
-    if (dx != 0 || dy != 0)
-        KLOG_TRACE(MOUSE, "move dx=%d dy=%d -> x=%d y=%d",
-                   (int)dx, (int)dy, (int)state.x, (int)state.y);
+    mouse_apply(dx, -dy, wheel_delta, buttons);
 }
 
 void mouse_handle_byte(uint8_t byte)
@@ -305,7 +312,7 @@ void mouse_get_state(ORIGIN_MOUSE_STATE *out)
     uint64_t flags;
 
     /*
-     * Interrupt-safe snapshot: the decoder only runs in IRQ context.
+     * Interrupt-safe snapshot: the state is never read half-updated.
      * The previous interrupt flag is restored rather than forced on,
      * so this is safe to call before the first sti.
      */
