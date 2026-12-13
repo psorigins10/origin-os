@@ -23,8 +23,7 @@
 #include "origin/log/log.h"
 
 /*
- * Mouse logging is controlled by the MOUSE log channel (see the CMake log
- * presets): button changes are INFO, wheel steps are DEBUG, and pointer
+ * Mouse logging goes to the "mouse" log component: button changes are INFO, wheel steps are DEBUG, and pointer
  * motion plus raw packets are TRACE.
  */
 
