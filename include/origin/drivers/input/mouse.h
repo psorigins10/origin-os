@@ -49,6 +49,12 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height);
 /* Feeds one raw mouse byte to the packet decoder. IRQ context. */
 void mouse_handle_byte(uint8_t byte);
 
+/*
+ * Applies one decoded movement from any mouse driver. +dx is right,
+ * +dy is down and +wheel is up.
+ */
+void mouse_apply(int32_t dx, int32_t dy, int32_t wheel, uint8_t buttons);
+
 /* Copies the current pointer state. */
 void mouse_get_state(ORIGIN_MOUSE_STATE *state);
 
