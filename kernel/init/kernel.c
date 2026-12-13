@@ -82,7 +82,7 @@ static _Noreturn void boot_error(const char *message)
  *
  * Every step is recorded with KLOG_* in a per-component log. Nothing
  * is printed during boot; inspect the logs from the kernel shell with
- * "log list" and "log show <component> --qemu|--console|--screen".
+ * "log list" and "log show <component> --display|--serial|--both".
  *
  * @param BootInfo Boot information describing the resources provided
  *                 by the bootloader.
@@ -201,7 +201,7 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     }
     else
     {
-        KLOG_WARN(PS2, "no i8042 controller found");
+        KLOG_WARN(PS2, "no i8042 controller found; PS/2 input unavailable (USB HID support is not implemented yet)");
     }
 
     /* Report the kernel initialization status. */
