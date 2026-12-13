@@ -16,139 +16,64 @@
 #ifndef ORIGIN_LOG_LOG_H
 #define ORIGIN_LOG_LOG_H
 
-#include "origin/video/color/framebuffer_color.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 /*
  * ORIGIN OS kernel logging.
  *
- * Every log statement belongs to a CHANNEL (a subsystem such as MM or
- * MOUSE) and has a LEVEL (how noisy it is). Both are decided at BUILD
- * time by the CMake log preset (see cmake/LogPresets.cmake). A disabled
- * statement is removed by the compiler: it costs no code and no time.
+ * Every kernel subsystem logs under a COMPONENT (memory, mouse, ...).
+ * Lines are always recorded in a per-component ring buffer; nothing is
+ * printed unless you ask. From the kernel shell:
  *
- *     KLOG_INFO(MM, "conventional memory: %lu MiB", mib);
- *     KLOG_DEBUG(MOUSE, "wheel delta=%d", delta);
- *     KLOG_TRACE(KBD, "raw scancode 0x%x", byte);
+ *     log list                       what components exist
+ *     log show memory --qemu         replay memory logs in the QEMU window
+ *     log show memory --console      ... on the host terminal / PowerShell
+ *     log show memory --screen       ... on both
+ *     log watch mouse --console      stream new mouse logs live
  *
- * Output goes to the sinks chosen at build time:
- *     screen  - the framebuffer console (the QEMU window / real display)
- *     serial  - COM1 (the host terminal when QEMU runs with -serial stdio)
- *     both
+ * Logging from kernel code:
  *
- * Logging is IRQ-safe. Statements executed inside an interrupt handler
- * are only queued; the idle loop (origin_log_flush) performs the slow
- * serial and framebuffer writes, so logging never delays the keyboard
- * and mouse interrupt handlers or makes them lose bytes.
+ *     KLOG_INFO(MM, "usable memory: %lu MiB", (unsigned long)mib);
+ *     KLOG_DEBUG(MOUSE, "wheel up by %d", n);
+ *     KLOG_TRACE(KBD, "raw scancode 0x%02x", (unsigned)byte);
+ *
+ * Recording is IRQ-safe: it only formats into a local buffer and copies
+ * it into the ring with interrupts disabled. Slow output (framebuffer,
+ * serial port) only ever happens from the kernel main loop, so logging
+ * can never delay or corrupt keyboard and mouse interrupt handling.
  */
 
-/* Severity levels. A statement is built in when level <= ORIGIN_LOG_LEVEL. */
-#define ORIGIN_LOG_OFF      0
 #define ORIGIN_LOG_ERROR    1
 #define ORIGIN_LOG_WARN     2
 #define ORIGIN_LOG_INFO     3
 #define ORIGIN_LOG_DEBUG    4
 #define ORIGIN_LOG_TRACE    5
 
-/* Build configuration produced by CMake (cmake/log_config.h.in). */
-#if defined(__has_include)
-#  if __has_include("origin/log/log_config.h")
-#    include "origin/log/log_config.h"
-#  endif
-#endif
-
-/*
- * Defaults used when the header is not generated (for example by the
- * host syntax checker). They match the "default" CMake preset.
- */
-#ifndef ORIGIN_LOG_LEVEL
-#define ORIGIN_LOG_LEVEL        ORIGIN_LOG_INFO
-#endif
-#ifndef ORIGIN_LOG_SCREEN
-#define ORIGIN_LOG_SCREEN       1
-#endif
-#ifndef ORIGIN_LOG_SERIAL
-#define ORIGIN_LOG_SERIAL       1
-#endif
-#ifndef ORIGIN_LOG_ANSI
-#define ORIGIN_LOG_ANSI         0
-#endif
-#ifndef ORIGIN_KEYBOARD_ECHO
-#define ORIGIN_KEYBOARD_ECHO    1
-#endif
-#ifndef ORIGIN_LOG_PRESET_NAME
-#define ORIGIN_LOG_PRESET_NAME  "default"
-#endif
-#ifndef ORIGIN_LOG_SINKS_NAME
-#define ORIGIN_LOG_SINKS_NAME   "both"
-#endif
-#ifndef ORIGIN_LOG_CHANNELS_NAME
-#define ORIGIN_LOG_CHANNELS_NAME "BOOT MM CPU IRQ PS2 KBD MOUSE"
-#endif
-#ifndef ORIGIN_LOG_LEVEL_NAME
-#define ORIGIN_LOG_LEVEL_NAME   "info"
-#endif
-
-#ifndef ORIGIN_LOG_CH_BOOT
-#define ORIGIN_LOG_CH_BOOT      1
-#endif
-#ifndef ORIGIN_LOG_CH_MM
-#define ORIGIN_LOG_CH_MM        1
-#endif
-#ifndef ORIGIN_LOG_CH_CPU
-#define ORIGIN_LOG_CH_CPU       1
-#endif
-#ifndef ORIGIN_LOG_CH_IRQ
-#define ORIGIN_LOG_CH_IRQ       1
-#endif
-#ifndef ORIGIN_LOG_CH_PIT
-#define ORIGIN_LOG_CH_PIT       0
-#endif
-#ifndef ORIGIN_LOG_CH_PS2
-#define ORIGIN_LOG_CH_PS2       1
-#endif
-#ifndef ORIGIN_LOG_CH_KBD
-#define ORIGIN_LOG_CH_KBD       1
-#endif
-#ifndef ORIGIN_LOG_CH_MOUSE
-#define ORIGIN_LOG_CH_MOUSE     1
-#endif
-#ifndef ORIGIN_LOG_CH_VIDEO
-#define ORIGIN_LOG_CH_VIDEO     0
-#endif
-#ifndef ORIGIN_LOG_CH_CONSOLE
-#define ORIGIN_LOG_CH_CONSOLE   0
-#endif
-#ifndef ORIGIN_LOG_CH_SERIAL
-#define ORIGIN_LOG_CH_SERIAL    0
-#endif
-
-/* Channel identifiers used at run time (the tag printed in each line). */
+/* Components. The short names are what KLOG_*() takes. */
 typedef enum
 {
-    ORIGIN_LOGCH_BOOT,
-    ORIGIN_LOGCH_MM,
-    ORIGIN_LOGCH_CPU,
-    ORIGIN_LOGCH_IRQ,
-    ORIGIN_LOGCH_PIT,
-    ORIGIN_LOGCH_PS2,
-    ORIGIN_LOGCH_KBD,
-    ORIGIN_LOGCH_MOUSE,
-    ORIGIN_LOGCH_VIDEO,
-    ORIGIN_LOGCH_CONSOLE,
-    ORIGIN_LOGCH_SERIAL,
+    ORIGIN_LOGCH_BOOT,      /* boot             */
+    ORIGIN_LOGCH_MM,        /* memory           */
+    ORIGIN_LOGCH_CPU,       /* cpu (GDT/IDT)    */
+    ORIGIN_LOGCH_IRQ,       /* irq (PIC)        */
+    ORIGIN_LOGCH_PIT,       /* timer            */
+    ORIGIN_LOGCH_PS2,       /* ps2              */
+    ORIGIN_LOGCH_KBD,       /* keyboard         */
+    ORIGIN_LOGCH_MOUSE,     /* mouse            */
+    ORIGIN_LOGCH_VIDEO,     /* video            */
+    ORIGIN_LOGCH_CONSOLE,   /* console          */
+    ORIGIN_LOGCH_SERIAL,    /* serial           */
     ORIGIN_LOGCH_COUNT
 } origin_log_channel_t;
 
-/* True when a statement for this channel and level is compiled in. */
-#define ORIGIN_LOG_ENABLED(channel, level) \
-    ((ORIGIN_LOG_CH_##channel) != 0 && (level) <= ORIGIN_LOG_LEVEL)
+/* Where log lines are written. Values can be OR-ed. */
+#define ORIGIN_LOG_SINK_QEMU    1U  /* framebuffer console: the QEMU window */
+#define ORIGIN_LOG_SINK_CONSOLE 2U  /* COM1: host terminal / PowerShell      */
+#define ORIGIN_LOG_SINK_BOTH    (ORIGIN_LOG_SINK_QEMU | ORIGIN_LOG_SINK_CONSOLE)
 
-#define KLOG(channel, level, ...)                                         \
-    do {                                                                  \
-        if (ORIGIN_LOG_ENABLED(channel, level))                           \
-            origin_log_write(ORIGIN_LOGCH_##channel, (level),             \
-                             __VA_ARGS__);                                \
-    } while (0)
+#define KLOG(channel, level, ...) \
+    origin_log_write(ORIGIN_LOGCH_##channel, (level), __VA_ARGS__)
 
 #define KLOG_ERROR(channel, ...) KLOG(channel, ORIGIN_LOG_ERROR, __VA_ARGS__)
 #define KLOG_WARN(channel, ...)  KLOG(channel, ORIGIN_LOG_WARN,  __VA_ARGS__)
@@ -157,36 +82,60 @@ typedef enum
 #define KLOG_TRACE(channel, ...) KLOG(channel, ORIGIN_LOG_TRACE, __VA_ARGS__)
 
 /*
- * Writes one formatted, prefixed line:
- *     [  12.345] INFO  MOUSE  message
- * A trailing newline in the message is optional. Prefer the KLOG_*
- * macros, which apply the build-time channel and level filters.
+ * Records one formatted line:  [  12.345] INFO  mouse    message
+ * Never prints. Safe from interrupt handlers.
  */
 void origin_log_write(origin_log_channel_t channel, int level,
                       const char *format, ...)
     __attribute__((format(printf, 3, 4)));
 
-/*
- * Writes raw text (no prefix, no filtering) to the enabled sinks.
- * This is the back end of printk().
- */
-void origin_log_raw(const char *text, origin_color_t color);
+/* ---- Query and display API (used by the kernel shell) ------------- */
+
+/* Pseudo-component meaning "every component". */
+#define ORIGIN_LOG_ALL  ((int)ORIGIN_LOGCH_COUNT)
+
+const char *origin_log_name(int component);
+const char *origin_log_description(int component);
+
+/* Looks a component up by name or alias; "all" gives ORIGIN_LOG_ALL.
+ * Returns -1 if unknown. Case-insensitive. */
+int origin_log_find(const char *name);
+
+/* Number of lines currently stored for a component. */
+uint32_t origin_log_count(int component);
+
+/* Sinks a component is being streamed to (0 = not watched). */
+uint32_t origin_log_watching(int component);
 
 /*
- * Writes queued log lines to the sinks. Call from the kernel main or
- * idle context. It is a no-op inside interrupt handlers and is
- * re-entrancy safe.
+ * Prints stored lines, oldest first, merged in time order when the
+ * component is ORIGIN_LOG_ALL.
+ *
+ *   sinks      ORIGIN_LOG_SINK_* bits
+ *   max_level  only lines at this level or quieter (ORIGIN_LOG_TRACE = all)
+ *   last_n     only the newest N matching lines; 0 = everything stored
+ *
+ * @return the number of lines written.
+ */
+uint32_t origin_log_show(int component, uint32_t sinks,
+                         int max_level, uint32_t last_n);
+
+/* Streams new lines of a component to the given sinks; 0 stops. */
+void origin_log_watch(int component, uint32_t sinks);
+
+/* Forgets the stored lines of a component. */
+void origin_log_clear(int component);
+
+/*
+ * Writes lines produced since the last call for watched components.
+ * Call from the kernel main loop, never from an interrupt handler.
  */
 void origin_log_flush(void);
 
 /*
- * Switches logging to synchronous, both-sinks mode. Used by fatal
- * exception and panic paths so that the final messages are never
- * stuck in the queue and always reach the screen and the serial port.
+ * The shell registers these so that live (watched) output can erase
+ * the prompt line first and redraw it afterwards.
  */
-void origin_log_emergency(void);
-
-/* One-line description of the active build configuration. */
-void origin_log_print_config(void);
+void origin_log_set_live_hooks(void (*begin)(void), void (*end)(void));
 
 #endif
