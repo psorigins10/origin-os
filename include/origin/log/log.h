@@ -64,6 +64,7 @@ typedef enum
     ORIGIN_LOGCH_VIDEO,     /* video            */
     ORIGIN_LOGCH_CONSOLE,   /* console          */
     ORIGIN_LOGCH_SERIAL,    /* serial           */
+    ORIGIN_LOGCH_USB,       /* usb              */
     ORIGIN_LOGCH_COUNT
 } origin_log_channel_t;
 
