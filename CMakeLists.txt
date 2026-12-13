@@ -165,6 +165,7 @@ set(ORIGIN_KERNEL_C_SOURCES
     drivers/input/ps2.c
     drivers/input/keyboard.c
     drivers/input/mouse.c
+    drivers/usb/xhci.c
     arch/x86_64/gdt/gdt.c
     arch/x86_64/idt/idt.c
     arch/x86_64/idt/irq.c
