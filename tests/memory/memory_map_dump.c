@@ -20,8 +20,8 @@
  * Output is recorded in the "memory" log component and nothing is printed
  * at boot. View it from the kernel shell:
  *
- *   log show memory --qemu       the QEMU window
- *   log show memory --console    the host terminal / PowerShell
+ *   log show memory --display    the framebuffer
+ *   log show memory --serial     the COM1 serial port
  *   log show memory --level info totals only (hides per-descriptor lines)
  *
  * INFO lines hold the header and per-type totals; DEBUG lines hold one
