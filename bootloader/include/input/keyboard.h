@@ -44,4 +44,22 @@ EFI_STATUS ReadKey(
     EFI_SYSTEM_TABLE *SystemTable
 );
 
+/*
+ * Listen for a hotkey being pressed repeatedly.
+ *
+ * Polls the console input without blocking for up to WindowMs
+ * milliseconds and counts presses of Hotkey (case-insensitive).
+ * Keys already buffered by firmware are counted, and all other
+ * keys are ignored. Returns as soon as RequiredPresses is reached.
+ *
+ * Returns TRUE when the hotkey was pressed at least RequiredPresses
+ * times within the window, otherwise FALSE.
+ */
+BOOLEAN KeyboardHotkeyPressed(
+    EFI_SYSTEM_TABLE *SystemTable,
+    CHAR16 Hotkey,
+    UINT32 RequiredPresses,
+    UINT32 WindowMs
+);
+
 #endif

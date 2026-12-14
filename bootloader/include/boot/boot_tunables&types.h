@@ -31,6 +31,22 @@
  */
 #define BOOT_DISCOVERY_SCAN false
 
+/*
+ * Hotkey that opens the boot menu.
+ *
+ * When BOOT_MENU_HOTKEY_ENABLED is true, the loader listens for the
+ * hotkey right after it starts, the same way firmware listens for
+ * F2 or DEL. The menu is shown only if the key is pressed at least
+ * BOOT_MENU_HOTKEY_PRESSES times within BOOT_MENU_HOTKEY_WINDOW_MS.
+ * Otherwise the menu is skipped and the kernel loads in normal mode.
+ *
+ * Set BOOT_MENU_HOTKEY_ENABLED to false to always show the menu.
+ */
+#define BOOT_MENU_HOTKEY_ENABLED      true
+#define BOOT_MENU_HOTKEY_CHAR         L'o'   /* matched case-insensitive */
+#define BOOT_MENU_HOTKEY_PRESSES      3
+#define BOOT_MENU_HOTKEY_WINDOW_MS    2000
+
 /* ------------------------------------------------------------------ */
 /* Tunables                                                            */
 /* ------------------------------------------------------------------ */

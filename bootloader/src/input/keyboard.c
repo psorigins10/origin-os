@@ -68,3 +68,72 @@ EFI_STATUS ReadKey(
         Key
     );
 }
+
+/* Lower-case an ASCII letter; other characters are returned unchanged. */
+static CHAR16 KeyFold(CHAR16 C)
+{
+    return (C >= L'A' && C <= L'Z') ? (CHAR16)(C + (L'a' - L'A')) : C;
+}
+
+/**
+ * Counts presses of a hotkey inside a time window.
+ *
+ * The console is polled in 10 ms steps with ReadKeyStroke(), which
+ * returns EFI_NOT_READY when no key is waiting, so the loop never
+ * blocks. Every waiting key is drained on each poll so that a burst
+ * of presses is counted in full.
+ *
+ * @param SystemTable     Pointer to the UEFI system table.
+ * @param Hotkey          Character to count (case-insensitive).
+ * @param RequiredPresses Number of presses needed.
+ * @param WindowMs        Length of the listening window in ms.
+ *
+ * @return TRUE if the hotkey reached RequiredPresses in time.
+ */
+BOOLEAN KeyboardHotkeyPressed(
+    EFI_SYSTEM_TABLE *SystemTable,
+    CHAR16 Hotkey,
+    UINT32 RequiredPresses,
+    UINT32 WindowMs
+)
+{
+    if (SystemTable == NULL ||
+        SystemTable->ConIn == NULL ||
+        SystemTable->BootServices == NULL) {
+
+        return FALSE;
+    }
+
+    if (RequiredPresses == 0) {
+        return TRUE;
+    }
+
+    const UINT32 StepMs = 10;
+    UINT32 Presses = 0;
+    UINT32 ElapsedMs = 0;
+    CHAR16 Want = KeyFold(Hotkey);
+
+    for (;;) {
+
+        EFI_INPUT_KEY Key;
+
+        while (ReadKey(&Key, SystemTable) == EFI_SUCCESS) {
+
+            if (KeyFold(Key.UnicodeChar) == Want) {
+
+                Presses++;
+
+                if (Presses >= RequiredPresses) {
+                    return TRUE;
+                }
+            }
+        }
+
+        if (ElapsedMs >= WindowMs) {
+            return FALSE;
+        }
+
+        SystemTable->BootServices->Stall(StepMs * 1000);
+        ElapsedMs += StepMs;
+    }
+}

@@ -16,6 +16,8 @@
 #include <boot/boot_manager.h>
 #include <boot/boot_menu.h>
 #include <graphics/graphics.h>
+#include <input/keyboard.h>
+#include <boot/boot_tunables&types.h>
 
 /**
  * Initialize the boot graphics environment and run the boot menu.
@@ -59,6 +61,23 @@ EFI_STATUS BootManagerRun(
 
     if (Status != EFI_SUCCESS) {
         return Status;
+    }
+
+    /*
+     * Open the boot menu only when the hotkey is pressed repeatedly
+     * right after the loader starts. Otherwise skip the menu and
+     * continue straight to loading the kernel; the boot mode then
+     * stays at its default, normal boot.
+     */
+    if (BOOT_MENU_HOTKEY_ENABLED &&
+        !KeyboardHotkeyPressed(
+            SystemTable,
+            BOOT_MENU_HOTKEY_CHAR,
+            BOOT_MENU_HOTKEY_PRESSES,
+            BOOT_MENU_HOTKEY_WINDOW_MS
+        )) {
+
+        return EFI_SUCCESS;
     }
 
     /*
