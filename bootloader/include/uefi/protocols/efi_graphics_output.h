@@ -17,6 +17,7 @@
 #define EFI_GRAPHICS_OUTPUT_H
 
 #include "uefi/efi_types.h"
+#include "uefi/efi_annotations.h"
 
 /*
  * Describes the bit positions used for each color channel when the
