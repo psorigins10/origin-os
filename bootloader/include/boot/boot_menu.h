@@ -19,11 +19,7 @@
 #include <uefi/efi_system_table.h>
 #include <uefi/efi_types.h>
 #include <uefi/protocols/efi_graphics_output.h>
-
-/*
- * Maximum number of entries that can be stored in the boot menu.
- */
-#define BOOT_MENU_MAX_ENTRIES 32
+#include <boot/boot_tunables&types.h>
 
 /*
  * Identifies the action or application represented by a boot menu entry.
