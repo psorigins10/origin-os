@@ -79,3 +79,7 @@ SHA256SUMS
 
 # Cache
 __pycache__
+
+# Compressed files
+*.zip
+*.rar
