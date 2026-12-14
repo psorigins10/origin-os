@@ -4,8 +4,7 @@
  *
  * Copyright (c) 2026 ORIGIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     LLM (AI Generated)
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -14,30 +13,9 @@
  */
 
 /*
- * ORIGIN boot menu.
- *
- * Design: one centered column. A wordmark, a short list of choices, a
- * one-line description of the highlighted choice, and a quiet footer.
- * Motion is limited to a short fade-in, a highlight that glides to the
- * selected row, and a cross-fade of the description.
- *
- * How it stays smooth:
- *
- *   - Everything is drawn into a RAM back buffer. A second RAM copy
- *     (Front) mirrors what is on screen, so a flush writes only the
- *     pixels that really changed. The framebuffer is never read.
- *
- *   - Only the regions that changed are redrawn: the list while it
- *     animates, the description while it fades. When nothing moves,
- *     nothing is drawn.
- *
- *   - Animation is driven by a real clock (TSC calibrated once against
- *     Stall), not by counting frames. A slow frame therefore makes the
- *     next step larger instead of making the motion run late.
- *
- *   - The loop sleeps in WaitForEvent on the key event (and the 60 Hz
- *     frame timer only while something animates). A key press wakes it
- *     at once; an idle menu uses no CPU.
+ * LLM Disclaimer:
+ * This file was generated with the assistance of a Large Language Model (LLM). 
+ * It may contain mistakes, outdated functions, or bugs.
  */
 
 #include <boot/boot_menu.h>
