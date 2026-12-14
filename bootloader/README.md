@@ -9,6 +9,9 @@ system for kernel execution.
 bootloader/
 ├── include/    # UEFI interfaces and bootloader headers
 ├── src/        # Bootloader source
+│   └── boot/
+│       ├── ui/  # Boot-menu framebuffer and drawing implementation
+│       └── ...  # Boot discovery, actions, loading and handoff
 └── build/      # Generated build artifacts
 ```
 
