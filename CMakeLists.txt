@@ -97,7 +97,7 @@ set(ORIGIN_ESP_IMAGE "${CMAKE_BINARY_DIR}/esp/esp.img")
 # UEFI bootloader (MinGW-w64 PE/COFF)
 # ---------------------------------------------------------------------------
 
-file(GLOB_RECURSE ORIGIN_BOOTLOADER_SOURCES
+file(GLOB_RECURSE ORIGIN_BOOTLOADER_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/bootloader/src/*.c")
 
 set(ORIGIN_BOOTLOADER_OBJECTS)
