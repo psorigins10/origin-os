@@ -42,7 +42,13 @@
  *
  * Set BOOT_MENU_HOTKEY_ENABLED to false to always show the menu.
  */
-#define BOOT_MENU_HOTKEY_ENABLED      true
+#define BOOT_MENU_HOTKEY_ENABLED      false
+/*
+ * Seconds the boot menu waits before booting ORIGIN_BOOT_MODE_NORMAL
+ * on its own. Counted from the moment the menu starts. Any key press
+ * cancels it. Set to 0 to disable the auto-boot.
+ */
+#define BOOT_MENU_COOLDOWN            2
 #define BOOT_MENU_HOTKEY_CHAR         L'o'   /* matched case-insensitive */
 #define BOOT_MENU_HOTKEY_PRESSES      3
 #define BOOT_MENU_HOTKEY_WINDOW_MS    2000

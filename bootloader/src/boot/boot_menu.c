@@ -35,6 +35,14 @@ UINT32 BootMenuGetBootMode(void)
     return gBootMode;
 }
 
+/*
+ * Whole seconds left on the auto-boot cooldown, shown in the footer.
+ * 0 hides the notice. gFootDirty asks for a footer redraw.
+ */
+
+static UINT32 gCooldownLeft = 0;
+static BOOLEAN gFootDirty = FALSE;
+
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
 /* ------------------------------------------------------------------ */
@@ -806,23 +814,82 @@ static void UiDrawFooter(UI_STATE *U)
     UINT32 VersionW =
         UiTextWidth(UI_VERSION_TEXT, Sm, Track) + L->FootMargin * 2;
 
-    if (L->W < VersionW + Total + L->FootMargin * 6) {
+    BOOLEAN HintsFit = L->W >= VersionW + Total + L->FootMargin * 6;
+    UINT32 HintsX = L->W - L->FootMargin * 2 - Total;
+
+    if (HintsFit) {
+
+        UINT32 X = HintsX;
+
+        for (UINTN i = 0; i < sizeof(Hints) / sizeof(Hints[0]); i++) {
+
+            UINTN N = GetStringLength(Hints[i].Text);
+
+            UiText(
+                U, X, Y, Hints[i].Text, Sm, Track,
+                UiFg(U, Hints[i].Color, Alpha, Y), L->W
+            );
+
+            X += (UINT32)N * (6 * Sm + Track);
+        }
+    }
+
+    /*
+     * Auto-boot countdown, centered between the version and the hints.
+     * Skipped when it would not fit.
+     */
+
+    if (gCooldownLeft == 0) {
         return;
     }
 
-    UINT32 X = L->W - L->FootMargin * 2 - Total;
+    CHAR16 Num[16];
+    UINTN Len = 0;
+    CHAR16 Digits[12];
+    UINTN D = 0;
+    UINT32 V = gCooldownLeft;
 
-    for (UINTN i = 0; i < sizeof(Hints) / sizeof(Hints[0]); i++) {
-
-        UINTN N = GetStringLength(Hints[i].Text);
-
-        UiText(
-            U, X, Y, Hints[i].Text, Sm, Track,
-            UiFg(U, Hints[i].Color, Alpha, Y), L->W
-        );
-
-        X += (UINT32)N * (6 * Sm + Track);
+    while (V > 0 && D < 10) {
+        Digits[D++] = (CHAR16)(L'0' + (V % 10));
+        V /= 10;
     }
+
+    while (D > 0) {
+        Num[Len++] = Digits[--D];
+    }
+
+    Num[Len++] = L'S';
+    Num[Len] = L'\0';
+
+    const CHAR16 *Head = L"AUTO BOOT IN ";
+    const CHAR16 *Tail = L"   ANY KEY CANCELS";
+
+    UINT32 Adv = 6 * Sm + Track;
+    UINT32 HeadW = (UINT32)GetStringLength(Head) * Adv;
+    UINT32 NumW = (UINT32)Len * Adv;
+    UINT32 TailW = (UINT32)GetStringLength(Tail) * Adv;
+    UINT32 CTotal = HeadW + NumW + TailW;
+
+    UINT32 Left = VersionW + L->FootMargin * 2;
+    UINT32 Right = HintsFit
+        ? HintsX - L->FootMargin * 2
+        : L->W - L->FootMargin * 2;
+
+    UINT32 CX = L->CenterX > CTotal / 2 ? L->CenterX - CTotal / 2 : 0;
+
+    if (CX < Left || CX + CTotal > Right) {
+        return;
+    }
+
+    UiText(U, CX, Y, Head, Sm, Track, UiFg(U, COL_DIM, Alpha, Y), L->W);
+    UiText(
+        U, CX + HeadW, Y, Num, Sm, Track,
+        UiFg(U, COL_ACCENT, Alpha, Y), L->W
+    );
+    UiText(
+        U, CX + HeadW + NumW, Y, Tail, Sm, Track,
+        UiFg(U, COL_DIM, Alpha, Y), L->W
+    );
 }
 
 /* Redraw one region: background first, then every element on it. */
@@ -1035,8 +1102,14 @@ static void UiRender(UI_STATE *U, BOOT_MENU *Menu)
 
         U->ListDirty = FALSE;
         U->DescDirty = FALSE;
+        gFootDirty = FALSE;
     }
     else {
+
+        if (gFootDirty) {
+            UiRedrawRect(U, Menu, &U->L.Foot);
+            gFootDirty = FALSE;
+        }
 
         if (U->ListDirty) {
             UiRedrawRect(U, Menu, &U->L.List);
@@ -1269,6 +1342,8 @@ EFI_STATUS BootMenuRun(
     Menu.Selected = 0;
 
     gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+    gCooldownLeft = 0;
+    gFootDirty = FALSE;
 
     /*
      * Built-in choices come first so they are always present, even
@@ -1321,6 +1396,16 @@ EFI_STATUS BootMenuRun(
     Ui.LastUs = Ui.NowUs;
     Ui.WasIntro = TRUE;
     Ui.WasAnimating = TRUE;
+
+    /*
+     * Auto-boot cooldown. Starts together with the menu and boots
+     * ORIGIN_BOOT_MODE_NORMAL when it runs out. Any key press cancels
+     * it for good. BOOT_MENU_COOLDOWN is in seconds; 0 disables it.
+     */
+
+    BOOLEAN CooldownActive = BOOT_MENU_COOLDOWN > 0;
+    UINT64 CooldownEndUs =
+        Ui.NowUs + (UINT64)BOOT_MENU_COOLDOWN * 1000000;
 
     UiResetAnimation(&Ui, &Menu);
 
@@ -1402,8 +1487,49 @@ EFI_STATUS BootMenuRun(
             }
         }
 
+        /* Any key at all (arrows, Enter, anything else) stops the cooldown. */
+
+        if (Polled > 0) {
+            CooldownActive = FALSE;
+        }
+
+        /* Whole seconds left (rounded up) for the footer notice. */
+
+        UINT32 Left = 0;
+
+        if (CooldownActive) {
+
+            UINT64 Rem = CooldownEndUs > Ui.NowUs
+                ? CooldownEndUs - Ui.NowUs
+                : 0;
+
+            Left = (UINT32)((Rem + 999999) / 1000000);
+
+            if (Left == 0) {
+                Left = 1;
+            }
+        }
+
+        if (Left != gCooldownLeft) {
+            gCooldownLeft = Left;
+            gFootDirty = TRUE;
+        }
+
         if (Menu.Selected != SelBefore) {
             UiOnSelectionChanged(&Ui, &Menu);
+        }
+
+        /* Cooldown ran out with no key pressed: boot normally. */
+
+        if (CooldownActive && Ui.NowUs >= CooldownEndUs) {
+
+            gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+            UiOutro(&Ui, &Menu);
+
+            UiTimerStop(&Ui);
+            UiShadowFree(&Ui);
+
+            return EFI_SUCCESS;
         }
 
         if (Activate) {
@@ -1430,6 +1556,11 @@ EFI_STATUS BootMenuRun(
 
         Ui.WasAnimating = UiIsAnimating(&Ui, &Menu);
 
-        UiWait(&Ui, Ui.WasAnimating);
+        /*
+         * While idle, UiWait() only wakes on a key. Keep the frame timer
+         * in the wait during the cooldown so its expiry is noticed.
+         */
+
+        UiWait(&Ui, Ui.WasAnimating || CooldownActive);
     }
 }
