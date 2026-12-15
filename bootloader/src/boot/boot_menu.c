@@ -550,7 +550,7 @@ static void UiDrawWordmark(UI_STATE *U)
     UINT32 Y1 = L->WordY + (255 - A1) * 8 * S / 255;
 
     const CHAR16 *Origin = L"ORIGIN";
-    const CHAR16 *Os = L"OS";
+    const CHAR16 *Os = L"BOOT";
 
     UINT32 WOrigin = UiTextWidth(Origin, L->WordS, L->WordTrack);
     UINT32 WOs = UiTextWidth(Os, L->WordS, L->WordTrack);
@@ -575,7 +575,7 @@ static void UiDrawWordmark(UI_STATE *U)
     UINT32 A2 = UiIntro(U, 140, 480);
     UINT32 Y2 = L->SubY + (255 - A2) * 5 * S / 255;
 
-    const CHAR16 *Sub = L"BOOT MANAGER";
+    const CHAR16 *Sub = L"Singularity is the point of ORIGIN";
     UINT32 Track = 2 * L->SmallS;
     UINT32 SubW = UiTextWidth(Sub, L->SmallS, Track);
 
