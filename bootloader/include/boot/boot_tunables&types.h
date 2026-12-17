@@ -112,14 +112,16 @@ typedef struct {
 } UI_RECT;
 
 typedef struct {
-    UINT32 S;                       /* base glyph scale (1..8)           */
-    UINT32 SmallS;                  /* footer scale                      */
-    UINT32 DescS;                   /* description scale                 */
+    UINT32 S;                       /* base layout unit (1..8)           */
+    UINT32 RowPx;                   /* list label size (em, pixels)      */
+    UINT32 DescPx;                  /* description size                  */
+    UINT32 SmallPx;                 /* subtitle and footer size          */
+    UINT32 WordPx;                  /* wordmark size                     */
     UINT32 W, H;
 
     UINT32 CenterX;
 
-    UINT32 WordY, WordS, WordTrack; /* wordmark                          */
+    UINT32 WordY, WordTrack;        /* wordmark                          */
     UINT32 SubY;                    /* "BOOT MANAGER"                    */
 
     UINT32 ListX, ListW, ListTop, ListH;

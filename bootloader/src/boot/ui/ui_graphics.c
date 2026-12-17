@@ -15,6 +15,7 @@
 
 #include <boot/ui/ui_graphics.h>
 #include <graphics/graphics.h>
+#include <boot/ui/ui_font_data.h>
 #include <boot/boot_tunables&types.h>
 
 static UINTN GetStringLength(const CHAR16 *Text)
@@ -490,124 +491,465 @@ void UiRoundRect(
 /* Text                                                                */
 /* ------------------------------------------------------------------ */
 
-/* Visible width of N characters (no trailing gap). */
+/*
+ * Text is drawn from signed distance field glyphs (see ui_font.h).
+ *
+ * Pen positions are kept in Q6 (1/64 pixel) so letter spacing and
+ * kerning stay exact at every size, and each glyph is sampled at its
+ * true sub-pixel position.  Everything is integer math.
+ *
+ * Y passed to UiText is the top of the capital letters; descenders
+ * hang below the baseline.
+ */
 
-UINT32 UiCharsWidth(UINTN N, UINT32 Scale, UINT32 Track)
+static const UI_FONT_FACE *UiFace(UI_FONT_ID F)
 {
-    if (N == 0) {
+    return F == UI_FONT_DISPLAY ? &UiFaceDisplay : &UiFaceText;
+}
+
+static BOOLEAN UiGlyphIndex(
+    const UI_FONT_FACE *Face,
+    CHAR16 Ch,
+    UINT32 *Index
+)
+{
+    UINT32 Lo = 0;
+    UINT32 Hi = Face->GlyphCount;
+
+    while (Lo < Hi) {
+
+        UINT32 Mid = (Lo + Hi) / 2;
+        CHAR16 Code = Face->Glyphs[Mid].Code;
+
+        if (Code == Ch) {
+            *Index = Mid;
+            return TRUE;
+        }
+
+        if (Code < Ch) {
+            Lo = Mid + 1;
+        }
+        else {
+            Hi = Mid;
+        }
+    }
+
+    return FALSE;
+}
+
+/* Glyph for a character: exact, then upper case, then '?'. */
+
+static UINT32 UiLookup(const UI_FONT_FACE *Face, CHAR16 Ch)
+{
+    UINT32 Index = 0;
+
+    if (UiGlyphIndex(Face, Ch, &Index)) {
+        return Index;
+    }
+
+    if (Ch >= L'a' && Ch <= L'z') {
+        if (UiGlyphIndex(Face, (CHAR16)(Ch - (L'a' - L'A')), &Index)) {
+            return Index;
+        }
+    }
+
+    if (UiGlyphIndex(Face, L'?', &Index)) {
+        return Index;
+    }
+
+    return 0;
+}
+
+static INT32 UiKern(const UI_FONT_FACE *Face, UINT32 A, UINT32 B)
+{
+    UINT32 Key = (A << 8) | B;
+    UINT32 Lo = 0;
+    UINT32 Hi = Face->KernCount;
+
+    while (Lo < Hi) {
+
+        UINT32 Mid = (Lo + Hi) / 2;
+        UINT32 K = Face->Kern[Mid].Key;
+
+        if (K == Key) {
+            return Face->Kern[Mid].Val;
+        }
+
+        if (K < Key) {
+            Lo = Mid + 1;
+        }
+        else {
+            Hi = Mid;
+        }
+    }
+
+    return 0;
+}
+
+/* Font units -> Q6 pixels at size Px, rounded to nearest. */
+
+static INT32 UiUnitsQ6(INT32 Units, UINT32 Px)
+{
+    INT32 V = Units * (INT32)Px;
+
+    return (V >= 0 ? V + (UI_FONT_UPM / 128) : V - (UI_FONT_UPM / 128))
+        / (UI_FONT_UPM / 64);
+}
+
+UINT32 UiFontCap(UI_FONT_ID F, UINT32 Px)
+{
+    return (UiFace(F)->Cap * Px + UI_FONT_UPM / 2) / UI_FONT_UPM;
+}
+
+/* Pen travel of Len characters in Q6, tracking included after each. */
+
+static INT32 UiMeasureQ6(
+    const UI_FONT_FACE *Face,
+    const CHAR16 *Text,
+    UINTN Len,
+    UINT32 Px,
+    INT32 TrackQ6
+)
+{
+    INT32 Pen = 0;
+    UINT32 Prev = 0;
+
+    for (UINTN i = 0; i < Len; i++) {
+
+        UINT32 G = UiLookup(Face, Text[i]);
+
+        if (i > 0) {
+            Pen += UiUnitsQ6(UiKern(Face, Prev, G), Px);
+        }
+
+        Pen += UiUnitsQ6(Face->Glyphs[G].Adv, Px) + TrackQ6;
+        Prev = G;
+    }
+
+    return Pen;
+}
+
+/* Full pen advance in pixels (trailing spaces and tracking count). */
+
+UINT32 UiTextAdvance(
+    UI_FONT_ID F,
+    const CHAR16 *Text,
+    UINT32 Px,
+    UINT32 Track
+)
+{
+    INT32 Q6 = UiMeasureQ6(
+        UiFace(F), Text, GetStringLength(Text), Px, (INT32)Track * 64
+    );
+
+    return Q6 > 0 ? (UINT32)((Q6 + 32) >> 6) : 0;
+}
+
+/* Width of the text without the tracking after the last character. */
+
+UINT32 UiTextWidth(
+    UI_FONT_ID F,
+    const CHAR16 *Text,
+    UINT32 Px,
+    UINT32 Track
+)
+{
+    UINTN Len = GetStringLength(Text);
+
+    if (Len == 0) {
         return 0;
     }
 
-    return (UINT32)N * (6 * Scale + Track) - Scale - Track;
+    INT32 Q6 = UiMeasureQ6(
+        UiFace(F), Text, Len, Px, (INT32)Track * 64
+    ) - (INT32)Track * 64;
+
+    return Q6 > 0 ? (UINT32)((Q6 + 32) >> 6) : 0;
 }
 
-UINT32 UiTextWidth(const CHAR16 *Text, UINT32 Scale, UINT32 Track)
+/*
+ * Light text on a dark background looks thin when coverage is blended
+ * linearly, so coverage is lifted slightly: c' = c^(3/4).  The curve is
+ * built once, with integer square roots only.
+ */
+
+static UINT8 UiCovCurve[256];
+static BOOLEAN UiCovReady = FALSE;
+
+static void UiCovInit(void)
 {
-    return UiCharsWidth(GetStringLength(Text), Scale, Track);
+    for (UINT32 i = 0; i < 256; i++) {
+
+        UINT32 X = i * 16384 / 255;             /* Q14, 0..1          */
+        UINT32 R2 = UiISqrt(X << 14);           /* x^(1/2), Q14       */
+        UINT32 R4 = UiISqrt(R2 << 14);          /* x^(1/4), Q14       */
+        UINT32 V = ((R2 * R4) >> 14) * 255 >> 14;   /* x^(3/4) * 255  */
+
+        UiCovCurve[i] = (UINT8)(V > 255 ? 255 : V);
+    }
+
+    UiCovCurve[0] = 0;
+    UiCovCurve[255] = 255;
+    UiCovReady = TRUE;
 }
 
-static void UiGlyph(
+static UINT32 UiTexel(
+    const UI_FONT_GLYPH *G,
+    const UINT8 *Pix,
+    INT32 X,
+    INT32 Y
+)
+{
+    if (X < 0 || Y < 0 || X >= (INT32)G->W || Y >= (INT32)G->H) {
+        return 0;
+    }
+
+    return Pix[(UINTN)Y * G->W + (UINTN)X];
+}
+
+/*
+ * Draw one glyph.  PenQ6 is the pen x in 1/64 pixel, Base the baseline
+ * row, Gain converts field distance into coverage.
+ */
+
+static void UiGlyphSdf(
     UI_STATE *U,
-    UINT32 X,
-    UINT32 Y,
-    CHAR16 Ch,
-    UINT32 Scale,
+    const UI_FONT_FACE *Face,
+    const UI_FONT_GLYPH *G,
+    INT32 PenQ6,
+    INT32 Base,
+    UINT32 Px,
+    UINT32 Gain,
     UINT32 Color
 )
 {
-    if (Ch >= L'a' && Ch <= L'z') {
-        Ch = (CHAR16)(Ch - (L'a' - L'A'));
-    }
-
-    if (Ch == L' ') {
+    if (G->W == 0 || G->H == 0) {
         return;
     }
 
-    /* Whole glyph outside the clip: skip. */
+    const UINT8 *Pix = Face->Pixels + G->Off;
+    INT32 Em = (INT32)Face->Em;
+    INT32 Inv = (INT32)(((UINT32)Em << 16) / Px);
 
-    if (
-        X >= U->Clip.X1 || X + 5 * Scale <= U->Clip.X0 ||
-        Y >= U->Clip.Y1 || Y + 7 * Scale <= U->Clip.Y0
-    ) {
+    /* Destination box, one pixel larger than needed on every side. */
+
+    INT32 Left = PenQ6 + (G->BX * (INT32)Px * 64) / Em;
+    INT32 Right = PenQ6 + ((G->BX + (INT32)G->W) * (INT32)Px * 64) / Em;
+
+    INT32 X0 = (Left >> 6) - 1;
+    INT32 X1 = ((Right + 63) >> 6) + 1;
+    INT32 Y0 = Base - (G->BY * (INT32)Px) / Em - 1;
+    INT32 Y1 = Base + (((INT32)G->H - G->BY) * (INT32)Px) / Em + 2;
+
+    if (X0 < (INT32)U->Clip.X0) X0 = (INT32)U->Clip.X0;
+    if (Y0 < (INT32)U->Clip.Y0) Y0 = (INT32)U->Clip.Y0;
+    if (X1 > (INT32)U->Clip.X1) X1 = (INT32)U->Clip.X1;
+    if (Y1 > (INT32)U->Clip.Y1) Y1 = (INT32)U->Clip.Y1;
+
+    if (X0 >= X1 || Y0 >= Y1) {
         return;
     }
 
-    const UINT8 *Cols = GraphicsGlyphColumns(Ch);
+    /* Field x at the centre of the first pixel, Q16 texels. */
 
-    for (UINT32 c = 0; c < 5; c++) {
+    INT32 Ux0 =
+        (INT32)((((long long)((X0 << 6) + 32 - PenQ6)) * Inv) >> 6)
+        - ((INT32)G->BX << 16) - 32768;
 
-        UINT32 Bits = Cols[c];
-        UINT32 Row = 0;
+    UINT32 Cr = (Color >> 16) & 0xFF;
+    UINT32 Cg = (Color >> 8) & 0xFF;
+    UINT32 Cb = Color & 0xFF;
 
-        while (Row < 7) {
+    for (INT32 y = Y0; y < Y1; y++) {
 
-            if (!(Bits & (1u << Row))) {
-                Row++;
+        /* Field row at the centre of this pixel row, Q16 texels. */
+
+        INT32 V =
+            ((INT32)G->BY << 16)
+            + (((2 * (y - Base) + 1) * Inv) >> 1) - 32768;
+
+        INT32 Iv = V >> 16;
+        UINT32 Fv = (UINT32)(V >> 8) & 255;
+
+        if (Iv + 1 < 0 || Iv >= (INT32)G->H) {
+            continue;
+        }
+
+        INT32 Ux = Ux0;
+        INT32 RunStart = -1;
+
+        UINT32 *Dst = U->Shadow
+            ? U->Buf + (UINTN)y * U->BufW
+            : NULL;
+
+        for (INT32 x = X0; x < X1; x++, Ux += Inv) {
+
+            INT32 Iu = Ux >> 16;
+            UINT32 Fu = (UINT32)(Ux >> 8) & 255;
+
+            UINT32 A = UiTexel(G, Pix, Iu, Iv);
+            UINT32 B = UiTexel(G, Pix, Iu + 1, Iv);
+            UINT32 C = UiTexel(G, Pix, Iu, Iv + 1);
+            UINT32 D = UiTexel(G, Pix, Iu + 1, Iv + 1);
+
+            UINT32 Top = A * (256 - Fu) + B * Fu;
+            UINT32 Bot = C * (256 - Fu) + D * Fu;
+            UINT32 Val = (Top * (256 - Fv) + Bot * Fv) >> 16;
+
+            INT32 Cov = 128 + (((INT32)Val - 128) * (INT32)Gain >> 8);
+
+            if (Cov < 0) Cov = 0;
+            if (Cov > 255) Cov = 255;
+
+            Cov = UiCovCurve[Cov];
+
+            if (Dst != NULL) {
+
+                if (Cov == 0) {
+                    continue;
+                }
+
+                if (Cov == 255) {
+                    Dst[x] = Color;
+                    continue;
+                }
+
+                UINT32 P = Dst[x];
+                UINT32 Inverse = 255 - (UINT32)Cov;
+
+                UINT32 R = (((P >> 16) & 0xFF) * Inverse + Cr * (UINT32)Cov + 127) / 255;
+                UINT32 Gr = (((P >> 8) & 0xFF) * Inverse + Cg * (UINT32)Cov + 127) / 255;
+                UINT32 Bl = ((P & 0xFF) * Inverse + Cb * (UINT32)Cov + 127) / 255;
+
+                Dst[x] = (R << 16) | (Gr << 8) | Bl;
                 continue;
             }
 
-            UINT32 Start = Row;
+            /*
+             * Direct framebuffer mode cannot read pixels back, so the
+             * glyph is drawn without anti-aliasing: runs of pixels that
+             * are at least half covered.
+             */
 
-            while (Row < 7 && (Bits & (1u << Row))) {
-                Row++;
+            if (Cov >= 128) {
+                if (RunStart < 0) {
+                    RunStart = x;
+                }
             }
+            else if (RunStart >= 0) {
+                UiRect(U, (UINT32)RunStart, (UINT32)y,
+                       (UINT32)(x - RunStart), 1, Color);
+                RunStart = -1;
+            }
+        }
 
-            UiRect(
-                U,
-                X + c * Scale,
-                Y + Start * Scale,
-                Scale,
-                (Row - Start) * Scale,
-                Color
-            );
+        if (RunStart >= 0) {
+            UiRect(U, (UINT32)RunStart, (UINT32)y,
+                   (UINT32)(X1 - RunStart), 1, Color);
         }
     }
 }
 
+/* Draw Len characters from Text, advancing *PenQ6. */
+
+static void UiDrawRun(
+    UI_STATE *U,
+    const UI_FONT_FACE *Face,
+    const CHAR16 *Text,
+    UINTN Len,
+    INT32 *PenQ6,
+    INT32 Base,
+    UINT32 Px,
+    INT32 TrackQ6,
+    UINT32 Color
+)
+{
+    /* Field distance -> coverage: one pixel wide ramp at the outline. */
+
+    UINT32 Gain =
+        (255 * Face->Spread * Px * 256) / (127 * Face->Em);
+
+    UINT32 Prev = 0;
+
+    for (UINTN i = 0; i < Len; i++) {
+
+        UINT32 G = UiLookup(Face, Text[i]);
+
+        if (i > 0) {
+            *PenQ6 += UiUnitsQ6(UiKern(Face, Prev, G), Px);
+        }
+
+        UiGlyphSdf(U, Face, &Face->Glyphs[G], *PenQ6, Base, Px, Gain, Color);
+
+        *PenQ6 += UiUnitsQ6(Face->Glyphs[G].Adv, Px) + TrackQ6;
+        Prev = G;
+    }
+}
+
 /*
- * Draw Text with letter spacing. Text wider than MaxW is cut and ends
- * in "...". Color is the final colour (already composited).
+ * Draw Text at size Px (em height in pixels) with Track extra pixels
+ * between characters.  Text wider than MaxW is cut and ends in "...".
+ * Color is the final colour (already composited).
  */
+
 void UiText(
     UI_STATE *U,
     UINT32 X,
     UINT32 Y,
     const CHAR16 *Text,
-    UINT32 Scale,
+    UI_FONT_ID F,
+    UINT32 Px,
     UINT32 Track,
     UINT32 Color,
     UINT32 MaxW
 )
 {
-    if (Text == NULL) {
+    if (Text == NULL || Px == 0) {
         return;
     }
 
+    if (!UiCovReady) {
+        UiCovInit();
+    }
+
+    const UI_FONT_FACE *Face = UiFace(F);
     UINTN Len = GetStringLength(Text);
-    UINT32 Adv = 6 * Scale + Track;
+    INT32 TrackQ6 = (INT32)Track * 64;
+    INT32 Base = (INT32)Y + (INT32)UiFontCap(F, Px);
+    INT32 Pen = (INT32)X * 64;
 
-    UINTN Fit = (MaxW + Scale + Track) / Adv;
-    BOOLEAN Cut = FALSE;
+    INT32 Limit = (INT32)MaxW * 64;
+    INT32 Total = UiMeasureQ6(Face, Text, Len, Px, TrackQ6) - TrackQ6;
 
-    if (Fit == 0) {
+    if (Total <= Limit) {
+        UiDrawRun(U, Face, Text, Len, &Pen, Base, Px, TrackQ6, Color);
         return;
     }
 
-    if (Len > Fit) {
-        Cut = TRUE;
-        Len = Fit;
-    }
+    /* Too wide: keep the longest prefix that leaves room for "...". */
 
-    for (UINTN i = 0; i < Len; i++) {
+    static const CHAR16 Dots[] = { L'.', L'.', L'.', 0 };
 
-        CHAR16 Ch = Text[i];
+    INT32 DotsW = UiMeasureQ6(Face, Dots, 3, Px, TrackQ6) - TrackQ6;
+    UINTN Keep = 0;
 
-        if (Cut && Fit > 4 && i + 3 >= Len) {
-            Ch = L'.';
+    for (UINTN n = 1; n <= Len; n++) {
+
+        INT32 W = UiMeasureQ6(Face, Text, n, Px, TrackQ6) + DotsW;
+
+        if (W > Limit) {
+            break;
         }
 
-        UiGlyph(U, X + (UINT32)i * Adv, Y, Ch, Scale, Color);
+        Keep = n;
     }
+
+    if (Keep == 0 && DotsW > Limit) {
+        return;
+    }
+
+    UiDrawRun(U, Face, Text, Keep, &Pen, Base, Px, TrackQ6, Color);
+    UiDrawRun(U, Face, Dots, 3, &Pen, Base, Px, TrackQ6, Color);
 }
 
 /* ------------------------------------------------------------------ */

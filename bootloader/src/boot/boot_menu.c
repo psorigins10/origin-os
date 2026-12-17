@@ -373,20 +373,40 @@ static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
     }
 
     L->S = S;
-    L->SmallS = (S + 1) / 2;
-    L->DescS = (2 * S + 1) / 3;
+
+    /*
+     * Text sizes are em heights in pixels, so type scales smoothly with
+     * the screen: at 1080p the labels are 26 px, the description 18 px
+     * and the footer 15 px.
+     */
+
+    L->RowPx = 8 * S + 2;
+    L->DescPx = 5 * S + 3;
+    L->SmallPx = 4 * S + 3;
+    L->WordPx = 15 * S;
+
+    if (L->DescPx < 10) {
+        L->DescPx = 10;
+    }
+
+    if (L->SmallPx < 9) {
+        L->SmallPx = 9;
+    }
+
+    if (L->WordPx < 18) {
+        L->WordPx = 18;
+    }
     L->W = W;
     L->H = H;
     L->CenterX = W / 2;
 
     /* Wordmark */
 
-    L->WordS = 2 * S;
-    L->WordTrack = 3 * S;
+    L->WordTrack = (L->WordPx * 12 + 50) / 100;
 
-    UINT32 WordH = 7 * L->WordS;
-    UINT32 SubGap = 6 * S;
-    UINT32 SubH = 7 * L->SmallS;
+    UINT32 WordH = UiFontCap(UI_FONT_DISPLAY, L->WordPx);
+    UINT32 SubGap = 7 * S;
+    UINT32 SubH = UiFontCap(UI_FONT_TEXT, L->SmallPx);
 
     /* List */
 
@@ -405,12 +425,12 @@ static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
     UINT32 GapA = 14 * S;           /* header -> list      */
     UINT32 GapB = 9 * S;            /* list -> rule        */
     UINT32 GapC = 6 * S;            /* rule -> description */
-    UINT32 DescH = 7 * L->DescS;
+    UINT32 DescH = UiFontCap(UI_FONT_TEXT, L->DescPx);
 
     L->RuleH = (S + 1) / 2;
     L->FootMargin = 9 * S;
 
-    UINT32 FootH = 7 * L->SmallS;
+    UINT32 FootH = SubH;
 
     UINT32 Fixed =
         WordH + SubGap + SubH + GapA + GapB + L->RuleH + GapC + DescH;
@@ -510,21 +530,21 @@ static const CHAR16 *UiEntryDescription(BOOT_MENU_ENTRY *Entry)
 {
     switch (Entry->Type) {
         case BOOT_ENTRY_ORIGIN:
-            return L"START THE ORIGIN OS DESKTOP";
+            return L"Start the ORIGIN OS desktop";
         case BOOT_ENTRY_ORIGIN_DEBUG:
-            return L"DEVELOPER TERMINAL WITH VERBOSE LOGGING";
+            return L"Developer terminal with verbose logging";
         case BOOT_ENTRY_REBOOT:
-            return L"RESTART THIS COMPUTER";
+            return L"Restart this computer";
         case BOOT_ENTRY_SHUTDOWN:
-            return L"POWER OFF THIS COMPUTER";
+            return L"Power off this computer";
         case BOOT_ENTRY_FIRMWARE_SETTINGS:
-            return L"OPEN THE UEFI FIRMWARE SETTINGS";
+            return L"Open the UEFI firmware settings";
         case BOOT_ENTRY_EFI_APPLICATION:
             return Entry->Path[0] != L'\0'
                 ? Entry->Path
-                : L"UEFI APPLICATION";
+                : L"UEFI application";
         case BOOT_ENTRY_FIRMWARE:
-            return L"BOOT ENTRY FROM UEFI FIRMWARE";
+            return L"Boot entry from UEFI firmware";
         default:
             return L"";
     }
@@ -552,21 +572,24 @@ static void UiDrawWordmark(UI_STATE *U)
     const CHAR16 *Origin = L"ORIGIN";
     const CHAR16 *Os = L"BOOT";
 
-    UINT32 WOrigin = UiTextWidth(Origin, L->WordS, L->WordTrack);
-    UINT32 WOs = UiTextWidth(Os, L->WordS, L->WordTrack);
-    UINT32 Space = 6 * L->WordS + L->WordTrack + 2 * S;
+    UINT32 Px = L->WordPx;
+    UINT32 Tr = L->WordTrack;
+
+    UINT32 WOrigin = UiTextWidth(UI_FONT_DISPLAY, Origin, Px, Tr);
+    UINT32 WOs = UiTextWidth(UI_FONT_DISPLAY, Os, Px, Tr);
+    UINT32 Space = Px * 38 / 100 + Tr;
     UINT32 Total = WOrigin + Space + WOs;
 
     UINT32 X = L->CenterX > Total / 2 ? L->CenterX - Total / 2 : 0;
-    UINT32 Mid = Y1 + 3 * L->WordS;
+    UINT32 Mid = Y1 + UiFontCap(UI_FONT_DISPLAY, Px) / 2;
 
     UiText(
-        U, X, Y1, Origin, L->WordS, L->WordTrack,
+        U, X, Y1, Origin, UI_FONT_DISPLAY, Px, Tr,
         UiFg(U, COL_TEXT, A1, Mid), L->W
     );
 
     UiText(
-        U, X + WOrigin + Space, Y1, Os, L->WordS, L->WordTrack,
+        U, X + WOrigin + Space, Y1, Os, UI_FONT_DISPLAY, Px, Tr,
         UiFg(U, COL_ACCENT, A1, Mid), L->W
     );
 
@@ -576,17 +599,19 @@ static void UiDrawWordmark(UI_STATE *U)
     UINT32 Y2 = L->SubY + (255 - A2) * 5 * S / 255;
 
     const CHAR16 *Sub = L"Singularity is the point of ORIGIN";
-    UINT32 Track = 2 * L->SmallS;
-    UINT32 SubW = UiTextWidth(Sub, L->SmallS, Track);
+    UINT32 SubPx = L->SmallPx;
+    UINT32 Track = (SubPx * 5 + 50) / 100;
+    UINT32 SubW = UiTextWidth(UI_FONT_TEXT, Sub, SubPx, Track);
 
     UiText(
         U,
         L->CenterX > SubW / 2 ? L->CenterX - SubW / 2 : 0,
         Y2,
         Sub,
-        L->SmallS,
+        UI_FONT_TEXT,
+        SubPx,
         Track,
-        UiFg(U, COL_DIM, A2, Y2),
+        UiFg(U, COL_MUTED, A2 * 70 / 100, Y2),
         L->W
     );
 }
@@ -690,10 +715,12 @@ static void UiDrawList(UI_STATE *U, BOOT_MENU *Menu)
         UINT32 TextColor = UiBlend(COL_MUTED, COL_TEXT, Sel);
 
         UINT32 TextX = L->ListX + 15 * S + Sel * 3 * S / 255;
-        UINT32 TextY = (UINT32)Y + (L->RowH - 7 * S) / 2;
+        UINT32 RowCap = UiFontCap(UI_FONT_TEXT, L->RowPx);
+        UINT32 TextY = (UINT32)Y + (L->RowH - RowCap) / 2;
 
         UiText(
-            U, TextX, TextY, Menu->Entries[i].Name, S, S,
+            U, TextX, TextY, Menu->Entries[i].Name,
+            UI_FONT_TEXT, L->RowPx, 0,
             UiFg(U, TextColor, Alpha, Mid),
             L->ListW - (TextX - L->ListX) - 8 * S
         );
@@ -705,9 +732,9 @@ static void UiDrawList(UI_STATE *U, BOOT_MENU *Menu)
             UiRect(
                 U,
                 L->ListX + 7 * S,
-                (UINT32)Y + (L->RowH - 7 * S) / 2,
+                (UINT32)Y + (L->RowH - RowCap) / 2,
                 S,
-                7 * S,
+                RowCap,
                 UiFg(U, COL_ACCENT, Sel * Alpha / 255, Mid)
             );
         }
@@ -760,16 +787,16 @@ static void UiDrawDescription(UI_STATE *U, BOOT_MENU *Menu)
     UINT32 X = L->ListX + 15 * S + Slide;
 
     UiText(
-        U, X, L->DescY, Text, L->DescS, L->DescS,
+        U, X, L->DescY, Text, UI_FONT_TEXT, L->DescPx, 0,
         UiFg(U, Color, Alpha, L->DescY),
         L->ListW - (X - L->ListX) - 4 * S
     );
 }
 
 typedef struct {
-    const CHAR16 *Text;
-    UINT32 Color;
-} UI_SEG;
+    const CHAR16 *Key;      /* shown in the brighter colour */
+    const CHAR16 *Label;
+} UI_HINT;
 
 static void UiDrawFooter(UI_STATE *U)
 {
@@ -779,40 +806,44 @@ static void UiDrawFooter(UI_STATE *U)
         return;
     }
 
-    UINT32 Sm = L->SmallS;
-    UINT32 Track = Sm;
+    UINT32 Px = L->SmallPx;
     UINT32 Alpha = UiIntro(U, 520, 320);
-
     UINT32 Y = L->FootY;
+    UINT32 Gap = Px * 45 / 100;          /* key -> label       */
+    UINT32 Between = Px * 24 / 10;       /* hint -> next hint  */
 
-    /* Version, left. */
+    /* Version, left: capitals with open spacing. */
+
+    UINT32 VerTrack = (Px * 10 + 50) / 100;
 
     UiText(
-        U, L->FootMargin * 2, Y, UI_VERSION_TEXT, Sm, Track,
+        U, L->FootMargin * 2, Y, UI_VERSION_TEXT,
+        UI_FONT_TEXT, Px, VerTrack,
         UiFg(U, COL_DIM, Alpha, Y), L->W
     );
 
     /* Key hints, right. Dropped when the screen is too narrow. */
 
-    static const UI_SEG Hints[] = {
-        { L"UP DOWN",  COL_MUTED },
-        { L" NAVIGATE", COL_DIM },
-        { L"    ",      COL_DIM },
-        { L"ENTER",    COL_MUTED },
-        { L" SELECT",  COL_DIM }
+    static const UI_HINT Hints[] = {
+        { L"\u2191 \u2193", L"Navigate" },
+        { L"Enter",           L"Select"   }
     };
 
     UINT32 Total = 0;
-    UINTN Chars = 0;
 
     for (UINTN i = 0; i < sizeof(Hints) / sizeof(Hints[0]); i++) {
-        Chars += GetStringLength(Hints[i].Text);
+
+        Total += UiTextWidth(UI_FONT_TEXT, Hints[i].Key, Px, 0) + Gap +
+                 UiTextWidth(UI_FONT_TEXT, Hints[i].Label, Px, 0);
+
+        if (i + 1 < sizeof(Hints) / sizeof(Hints[0])) {
+            Total += Between;
+        }
     }
 
-    Total = UiCharsWidth(Chars, Sm, Track);
-
     UINT32 VersionW =
-        UiTextWidth(UI_VERSION_TEXT, Sm, Track) + L->FootMargin * 2;
+        UiTextWidth(UI_FONT_TEXT, UI_VERSION_TEXT, Px, VerTrack) +
+        L->FootMargin * 2;
 
     BOOLEAN HintsFit = L->W >= VersionW + Total + L->FootMargin * 6;
     UINT32 HintsX = L->W - L->FootMargin * 2 - Total;
@@ -823,14 +854,19 @@ static void UiDrawFooter(UI_STATE *U)
 
         for (UINTN i = 0; i < sizeof(Hints) / sizeof(Hints[0]); i++) {
 
-            UINTN N = GetStringLength(Hints[i].Text);
-
             UiText(
-                U, X, Y, Hints[i].Text, Sm, Track,
-                UiFg(U, Hints[i].Color, Alpha, Y), L->W
+                U, X, Y, Hints[i].Key, UI_FONT_TEXT, Px, 0,
+                UiFg(U, COL_MUTED, Alpha, Y), L->W
             );
 
-            X += (UINT32)N * (6 * Sm + Track);
+            X += UiTextWidth(UI_FONT_TEXT, Hints[i].Key, Px, 0) + Gap;
+
+            UiText(
+                U, X, Y, Hints[i].Label, UI_FONT_TEXT, Px, 0,
+                UiFg(U, COL_DIM, Alpha, Y), L->W
+            );
+
+            X += UiTextWidth(UI_FONT_TEXT, Hints[i].Label, Px, 0) + Between;
         }
     }
 
@@ -858,16 +894,15 @@ static void UiDrawFooter(UI_STATE *U)
         Num[Len++] = Digits[--D];
     }
 
-    Num[Len++] = L'S';
+    Num[Len++] = L's';
     Num[Len] = L'\0';
 
-    const CHAR16 *Head = L"AUTO BOOT IN ";
-    const CHAR16 *Tail = L"   ANY KEY CANCELS";
+    const CHAR16 *Head = L"Auto boot in ";
+    const CHAR16 *Tail = L"  \u00b7  Any key cancels";
 
-    UINT32 Adv = 6 * Sm + Track;
-    UINT32 HeadW = (UINT32)GetStringLength(Head) * Adv;
-    UINT32 NumW = (UINT32)Len * Adv;
-    UINT32 TailW = (UINT32)GetStringLength(Tail) * Adv;
+    UINT32 HeadW = UiTextAdvance(UI_FONT_TEXT, Head, Px, 0);
+    UINT32 NumW = UiTextAdvance(UI_FONT_TEXT, Num, Px, 0);
+    UINT32 TailW = UiTextWidth(UI_FONT_TEXT, Tail, Px, 0);
     UINT32 CTotal = HeadW + NumW + TailW;
 
     UINT32 Left = VersionW + L->FootMargin * 2;
@@ -881,13 +916,16 @@ static void UiDrawFooter(UI_STATE *U)
         return;
     }
 
-    UiText(U, CX, Y, Head, Sm, Track, UiFg(U, COL_DIM, Alpha, Y), L->W);
     UiText(
-        U, CX + HeadW, Y, Num, Sm, Track,
+        U, CX, Y, Head, UI_FONT_TEXT, Px, 0,
+        UiFg(U, COL_DIM, Alpha, Y), L->W
+    );
+    UiText(
+        U, CX + HeadW, Y, Num, UI_FONT_TEXT, Px, 0,
         UiFg(U, COL_ACCENT, Alpha, Y), L->W
     );
     UiText(
-        U, CX + HeadW + NumW, Y, Tail, Sm, Track,
+        U, CX + HeadW + NumW, Y, Tail, UI_FONT_TEXT, Px, 0,
         UiFg(U, COL_DIM, Alpha, Y), L->W
     );
 }
@@ -1237,7 +1275,7 @@ static BOOLEAN UiActivate(
             /* Only reached when the restart did not happen. */
 
             UiRecover(U, Menu);
-            UiSetStatus(U, L"RESTART FAILED", COL_ERR);
+            UiSetStatus(U, L"Restart failed", COL_ERR);
             break;
 
         case BOOT_ENTRY_SHUTDOWN:
@@ -1247,7 +1285,7 @@ static BOOLEAN UiActivate(
             (void)BootActionShutdown(SystemTable);
 
             UiRecover(U, Menu);
-            UiSetStatus(U, L"SHUTDOWN FAILED", COL_ERR);
+            UiSetStatus(U, L"Shutdown failed", COL_ERR);
             break;
 
         case BOOT_ENTRY_FIRMWARE_SETTINGS:
@@ -1257,7 +1295,7 @@ static BOOLEAN UiActivate(
             (void)BootActionFirmwareSettings(SystemTable);
 
             UiRecover(U, Menu);
-            UiSetStatus(U, L"FIRMWARE SETUP REQUEST FAILED", COL_ERR);
+            UiSetStatus(U, L"Firmware setup request failed", COL_ERR);
             break;
 
         case BOOT_ENTRY_EFI_APPLICATION:
@@ -1274,10 +1312,10 @@ static BOOLEAN UiActivate(
             UiRecover(U, Menu);
 
             if (Status == EFI_SUCCESS) {
-                UiSetStatus(U, L"APPLICATION EXITED", COL_OK);
+                UiSetStatus(U, L"Application exited", COL_OK);
             }
             else {
-                UiSetStatus(U, L"APPLICATION FAILED TO START", COL_ERR);
+                UiSetStatus(U, L"Application failed to start", COL_ERR);
             }
 
             break;
@@ -1295,17 +1333,17 @@ static BOOLEAN UiActivate(
             UiRecover(U, Menu);
 
             if (Status == EFI_SUCCESS) {
-                UiSetStatus(U, L"BOOT ENTRY RETURNED", COL_OK);
+                UiSetStatus(U, L"Boot entry returned", COL_OK);
             }
             else {
-                UiSetStatus(U, L"BOOT ENTRY FAILED TO START", COL_ERR);
+                UiSetStatus(U, L"Boot entry failed to start", COL_ERR);
             }
 
             break;
 
         default:
 
-            UiSetStatus(U, L"UNSUPPORTED BOOT OPTION", COL_WARN);
+            UiSetStatus(U, L"Unsupported boot option", COL_WARN);
             break;
     }
 
@@ -1350,12 +1388,12 @@ EFI_STATUS BootMenuRun(
      * when many EFI applications are discovered afterwards.
      */
 
-    AddMenuEntry(&Menu, L"BOOT ORIGIN OS", BOOT_ENTRY_ORIGIN);
-    AddMenuEntry(&Menu, L"BOOT ORIGIN OS - DEBUG MODE",
+    AddMenuEntry(&Menu, L"Boot ORIGIN OS", BOOT_ENTRY_ORIGIN);
+    AddMenuEntry(&Menu, L"Boot ORIGIN OS (debug mode)",
                  BOOT_ENTRY_ORIGIN_DEBUG);
-    AddMenuEntry(&Menu, L"RESTART", BOOT_ENTRY_REBOOT);
-    AddMenuEntry(&Menu, L"SHUTDOWN", BOOT_ENTRY_SHUTDOWN);
-    AddMenuEntry(&Menu, L"FIRMWARE SETUP", BOOT_ENTRY_FIRMWARE_SETTINGS);    
+    AddMenuEntry(&Menu, L"Restart", BOOT_ENTRY_REBOOT);
+    AddMenuEntry(&Menu, L"Shutdown", BOOT_ENTRY_SHUTDOWN);
+    AddMenuEntry(&Menu, L"Firmware setup", BOOT_ENTRY_FIRMWARE_SETTINGS);    
 
     /*
      * Firmware BootOrder entries and fallback EFI applications. 

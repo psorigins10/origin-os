@@ -17,6 +17,7 @@
 #define BOOT_UI_GRAPHICS_H
 
 #include <boot/boot_tunables&types.h>
+#include <boot/ui/ui_font.h>
 
 /*
  * Manage the UI framebuffer shadow buffer and dirty-region output.
@@ -54,14 +55,36 @@ void UiRoundRect(
     UINT32 Radius,
     UINT32 Color
 );
-UINT32 UiCharsWidth(UINTN N, UINT32 Scale, UINT32 Track);
-UINT32 UiTextWidth(const CHAR16 *Text, UINT32 Scale, UINT32 Track);
+
+/*
+ * Text uses the signed distance field fonts in ui_font.h.
+ *
+ * Px is the em height in pixels, Track the extra space after every
+ * character in pixels. UiText takes Y as the top of the capital
+ * letters; UiFontCap gives the height of those capitals. UiTextWidth
+ * is the visible width, UiTextAdvance the full pen travel (trailing
+ * spaces and tracking included) for placing text that follows.
+ */
+UINT32 UiFontCap(UI_FONT_ID F, UINT32 Px);
+UINT32 UiTextWidth(
+    UI_FONT_ID F,
+    const CHAR16 *Text,
+    UINT32 Px,
+    UINT32 Track
+);
+UINT32 UiTextAdvance(
+    UI_FONT_ID F,
+    const CHAR16 *Text,
+    UINT32 Px,
+    UINT32 Track
+);
 void UiText(
     UI_STATE *U,
     UINT32 X,
     UINT32 Y,
     const CHAR16 *Text,
-    UINT32 Scale,
+    UI_FONT_ID F,
+    UINT32 Px,
     UINT32 Track,
     UINT32 Color,
     UINT32 MaxW
