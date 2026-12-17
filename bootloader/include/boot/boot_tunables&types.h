@@ -48,7 +48,7 @@
  * on its own. Counted from the moment the menu starts. Any key press
  * cancels it. Set to 0 to disable the auto-boot.
  */
-#define BOOT_MENU_COOLDOWN            2
+#define BOOT_MENU_COOLDOWN            3
 #define BOOT_MENU_HOTKEY_CHAR         L'o'   /* matched case-insensitive */
 #define BOOT_MENU_HOTKEY_PRESSES      3
 #define BOOT_MENU_HOTKEY_WINDOW_MS    2000
@@ -130,6 +130,7 @@ typedef struct {
 
     UINT32 RuleY, RuleH, DescY;
     UINT32 FootY, FootMargin;
+    UINT32 CountY;
 
     UI_RECT Word, List, Desc, Foot; /* redraw regions                    */
 } UI_LAYOUT;

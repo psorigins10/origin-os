@@ -435,7 +435,11 @@ static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
     UINT32 Fixed =
         WordH + SubGap + SubH + GapA + GapB + L->RuleH + GapC + DescH;
 
-    UINT32 Reserved = Fixed + 2 * L->FootMargin + FootH;
+    UINT32 CountH = DescH;          /* auto-boot countdown line */
+    UINT32 CountGap = 6 * S;
+
+    UINT32 Reserved =
+        Fixed + 2 * L->FootMargin + FootH + CountH + CountGap;
     UINT32 Avail = H > Reserved ? H - Reserved : L->Pitch;
 
     UINTN MaxRows = (Avail + L->RowGap) / L->Pitch;
@@ -468,6 +472,7 @@ static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
     L->RuleY = L->ListTop + L->ListH + GapB;
     L->DescY = L->RuleY + L->RuleH + GapC;
     L->FootY = H - L->FootMargin - FootH;
+    L->CountY = L->FootY - CountH - CountGap;
 
     /* Redraw regions. Full-width strips where text is centered. */
 
@@ -488,7 +493,7 @@ static void UiComputeLayout(UI_STATE *U, BOOT_MENU *Menu)
 
     L->Foot.X0 = 0;
     L->Foot.X1 = W;
-    L->Foot.Y0 = L->FootY > 2 * S ? L->FootY - 2 * S : 0;
+    L->Foot.Y0 = L->CountY > 2 * S ? L->CountY - 2 * S : 0;
     L->Foot.Y1 = L->FootY + FootH + 2 * S;
 }
 
@@ -869,11 +874,23 @@ static void UiDrawFooter(UI_STATE *U)
             X += UiTextWidth(UI_FONT_TEXT, Hints[i].Label, Px, 0) + Between;
         }
     }
+}
 
-    /*
-     * Auto-boot countdown, centered between the version and the hints.
-     * Skipped when it would not fit.
-     */
+/*
+ * Auto-boot countdown on its own line above the footer. It skips the
+ * intro fade so the whole cooldown is visible.
+ */
+
+static void UiDrawCountdown(UI_STATE *U)
+{
+    UI_LAYOUT *L = &U->L;
+
+    if (!UiTouches(U, &L->Foot)) {
+        return;
+    }
+
+    UINT32 Px = L->DescPx;
+    UINT32 Y = L->CountY;
 
     if (gCooldownLeft == 0) {
         return;
@@ -897,36 +914,27 @@ static void UiDrawFooter(UI_STATE *U)
     Num[Len++] = L's';
     Num[Len] = L'\0';
 
-    const CHAR16 *Head = L"Auto boot in ";
-    const CHAR16 *Tail = L"  \u00b7  Any key cancels";
+    const CHAR16 *Head = L"Booting ORIGIN OS in ";
+    const CHAR16 *Tail = L"  \u00b7  Press any key to stop";
 
     UINT32 HeadW = UiTextAdvance(UI_FONT_TEXT, Head, Px, 0);
     UINT32 NumW = UiTextAdvance(UI_FONT_TEXT, Num, Px, 0);
     UINT32 TailW = UiTextWidth(UI_FONT_TEXT, Tail, Px, 0);
     UINT32 CTotal = HeadW + NumW + TailW;
 
-    UINT32 Left = VersionW + L->FootMargin * 2;
-    UINT32 Right = HintsFit
-        ? HintsX - L->FootMargin * 2
-        : L->W - L->FootMargin * 2;
-
-    UINT32 CX = L->CenterX > CTotal / 2 ? L->CenterX - CTotal / 2 : 0;
-
-    if (CX < Left || CX + CTotal > Right) {
-        return;
-    }
+    UINT32 X = L->CenterX > CTotal / 2 ? L->CenterX - CTotal / 2 : 0;
 
     UiText(
-        U, CX, Y, Head, UI_FONT_TEXT, Px, 0,
-        UiFg(U, COL_DIM, Alpha, Y), L->W
+        U, X, Y, Head, UI_FONT_TEXT, Px, 0,
+        UiFg(U, COL_MUTED, 255, Y), L->W
     );
     UiText(
-        U, CX + HeadW, Y, Num, UI_FONT_TEXT, Px, 0,
-        UiFg(U, COL_ACCENT, Alpha, Y), L->W
+        U, X + HeadW, Y, Num, UI_FONT_TEXT, Px, 0,
+        UiFg(U, COL_ACCENT, 255, Y), L->W
     );
     UiText(
-        U, CX + HeadW + NumW, Y, Tail, UI_FONT_TEXT, Px, 0,
-        UiFg(U, COL_DIM, Alpha, Y), L->W
+        U, X + HeadW + NumW, Y, Tail, UI_FONT_TEXT, Px, 0,
+        UiFg(U, COL_MUTED, 255, Y), L->W
     );
 }
 
@@ -945,6 +953,7 @@ static void UiRedrawRect(UI_STATE *U, BOOT_MENU *Menu, const UI_RECT *R)
     UiDrawList(U, Menu);
     UiDrawDescription(U, Menu);
     UiDrawFooter(U);
+    UiDrawCountdown(U);
 
     UiMark(U, U->Clip.X0, U->Clip.Y0, U->Clip.X1, U->Clip.Y1);
 }
