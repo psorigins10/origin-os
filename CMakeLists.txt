@@ -92,6 +92,7 @@ set(ORIGIN_ARTIFACT_DIR "${CMAKE_BINARY_DIR}/artifacts")
 set(ORIGIN_BOOTLOADER_OUTPUT "${ORIGIN_ARTIFACT_DIR}/bootloader/BOOTX64.EFI")
 set(ORIGIN_KERNEL_OUTPUT "${ORIGIN_ARTIFACT_DIR}/kernel/kernel.elf")
 set(ORIGIN_ESP_IMAGE "${CMAKE_BINARY_DIR}/esp/esp.img")
+set(ORIGIN_INSTALLER_OUTPUT "${ORIGIN_ARTIFACT_DIR}/installer/OINSTALL.EFI")
 
 # ---------------------------------------------------------------------------
 # UEFI bootloader (MinGW-w64 PE/COFF)
@@ -140,6 +141,31 @@ add_custom_command(
     VERBATIM)
 
 add_custom_target(bootloader ALL DEPENDS "${ORIGIN_BOOTLOADER_OUTPUT}")
+
+# ---------------------------------------------------------------------------
+# ORIGIN OS installer (MinGW-w64 PE/COFF UEFI application)
+# ---------------------------------------------------------------------------
+
+file(GLOB_RECURSE ORIGIN_INSTALLER_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/o-installer/src/*.c")
+
+add_custom_command(
+    OUTPUT "${ORIGIN_INSTALLER_OUTPUT}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory
+        "${ORIGIN_ARTIFACT_DIR}/installer"
+    COMMAND "${ORIGIN_BOOT_CC_PATH}"
+        -std=gnu11 -fshort-wchar -ffreestanding -fno-stack-protector
+        -Wall -Wextra -Wformat=2 -Wundef -Wstrict-prototypes
+        "-I${CMAKE_SOURCE_DIR}/include"
+        "-I${CMAKE_SOURCE_DIR}/bootloader/include"
+        "-I${CMAKE_SOURCE_DIR}/o-installer/include"
+        -nostdlib -Wl,--subsystem,10 -Wl,--entry,efi_main
+        ${ORIGIN_INSTALLER_SOURCES} -o "${ORIGIN_INSTALLER_OUTPUT}"
+    DEPENDS ${ORIGIN_INSTALLER_SOURCES}
+        "${CMAKE_SOURCE_DIR}/o-installer/include/o_installer.h"
+    COMMENT "Building ORIGIN OS installer (OINSTALL.EFI)"
+    VERBATIM)
+add_custom_target(o-installer ALL DEPENDS "${ORIGIN_INSTALLER_OUTPUT}")
 
 # ---------------------------------------------------------------------------
 # Kernel (freestanding x86-64 ELF)
@@ -297,8 +323,9 @@ add_custom_command(
         --bootloader "${ORIGIN_BOOTLOADER_OUTPUT}"
         --kernel "${ORIGIN_KERNEL_OUTPUT}"
         --esp-image "${ORIGIN_ESP_IMAGE}"
+        --installer "${ORIGIN_INSTALLER_OUTPUT}"
         --size-mib "${ORIGIN_ESP_SIZE_MIB}"
-    DEPENDS bootloader origin_kernel "${CMAKE_SOURCE_DIR}/scripts/origin.py"
+    DEPENDS bootloader origin_kernel o-installer "${CMAKE_SOURCE_DIR}/scripts/origin.py"
     COMMENT "Creating FAT32 EFI System Partition image"
     VERBATIM)
 add_custom_target(esp DEPENDS "${ORIGIN_ESP_IMAGE}")
@@ -342,6 +369,7 @@ add_custom_target(help-origin
     COMMAND "${CMAKE_COMMAND}" -E echo "  all             Build the UEFI bootloader and kernel (default)"
     COMMAND "${CMAKE_COMMAND}" -E echo "  bootloader      Build BOOTX64.EFI"
     COMMAND "${CMAKE_COMMAND}" -E echo "  kernel          Build kernel.elf"
+    COMMAND "${CMAKE_COMMAND}" -E echo "  o-installer     Build OINSTALL.EFI (installer)"
     COMMAND "${CMAKE_COMMAND}" -E echo "  esp             Create the FAT32 ESP image"
     COMMAND "${CMAKE_COMMAND}" -E echo "  run             Build and launch QEMU"
     COMMAND "${CMAKE_COMMAND}" -E echo "  debug           Launch QEMU paused with a GDB stub"

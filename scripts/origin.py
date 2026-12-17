@@ -103,9 +103,13 @@ def build_esp(
     bootloader: Path = BOOTLOADER,
     kernel: Path = KERNEL,
     esp_image: Path = ESP_IMAGE,
+    installer: Path | None = None,
 ) -> None:
     """
     Create and populate a FAT32 EFI System Partition image.
+
+    When an installer is supplied it is copied to EFI/BOOT/OINSTALL.EFI,
+    where the ORIGIN boot menu discovers it like any other EFI application.
 
     The image is recreated before files are copied so that obsolete
     files from previous builds cannot remain in the resulting image.
@@ -180,6 +184,21 @@ def build_esp(
         str(kernel),
         "::/boot/kernel.elf",
     ])
+
+    if installer is not None:
+        if not installer.is_file():
+            raise RuntimeError(
+                f"Installer is missing: {installer}. "
+                "Build the 'o-installer' target first."
+            )
+
+        run_checked([
+            mcopy,
+            "-i",
+            str(esp_image),
+            str(installer),
+            "::/EFI/BOOT/OINSTALL.EFI",
+        ])
 
     try:
         display_path = esp_image.relative_to(ROOT)
@@ -435,6 +454,12 @@ def main() -> int:
         type=Path,
         default=ESP_IMAGE,
     )
+    esp_parser.add_argument(
+        "--installer",
+        type=Path,
+        default=None,
+        help="Optional OINSTALL.EFI to place in EFI/BOOT",
+    )
 
     install_parser = subparsers.add_parser(
         "install-efi-test",
@@ -527,6 +552,7 @@ def main() -> int:
                 args.bootloader,
                 args.kernel,
                 args.esp_image,
+                args.installer,
             )
 
         elif args.command == "install-efi-test":
