@@ -85,13 +85,16 @@ tested with the available toolchain.
 
 ## Screenshots and demonstrations
 
+### ORIXIN BOOT
+![ORIXIN BOOT MENU](docs/screenshots/ORIXIN-BOOT.png)
+
 ### Kernel boot
 
-![ORIXIN OS kernel boot](docs/screenshots/BootIntoKernel.png)
+![ORIXIN OS DEBUG Shell](docs/screenshots/ORIXIN-Debug-Shell.png)
 
 ### Firmware memory map
 
-![ORIXIN OS memory map](docs/screenshots/MemoryMap.png)
+![ORIXIN OS Memory Logs](docs/screenshots/ORIXIN-Memory-Logs.png)
 
 ### Physical-machine boot demonstration
 
