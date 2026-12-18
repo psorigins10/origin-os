@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -19,10 +19,10 @@
 #include <o_installer.h>
 
 /*
- * ORIGIN OS installer entry point.
+ * ORIXIN OS installer entry point.
  *
  * The installer is a standalone UEFI application (PE/COFF, subsystem 10).
- * Firmware or the ORIGIN boot menu loads it from EFI/BOOT/OINSTALL.EFI.
+ * Firmware or the ORIXIN boot menu loads it from EFI/BOOT/OINSTALL.EFI.
  * At this stage it only proves the launch path works: it prints a
  * message, waits for a key, and returns control to the firmware.
  */

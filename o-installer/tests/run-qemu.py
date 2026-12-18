@@ -103,7 +103,7 @@ def run(args: argparse.Namespace) -> int:
     print(f"OVMF VARS: {vars_source}", flush=True)
     print("A QEMU window will open. Close it to finish the test.", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="origin-installer-") as temp:
+    with tempfile.TemporaryDirectory(prefix="orixin-installer-") as temp:
         temp_path = Path(temp)
         esp = temp_path / "esp.img"
         vars_copy = temp_path / "vars.fd"

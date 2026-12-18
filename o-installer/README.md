@@ -1,6 +1,6 @@
 # o-installer
 
-The ORIGIN OS installer. It is a minimal UEFI application that writes its
+The ORIXIN OS installer. It is a minimal UEFI application that writes its
 name/version and `Hello, World!` to the UEFI text console, waits for a key,
 and returns to the firmware. Its output is shown in the QEMU firmware window;
 it is not a serial-console test.
@@ -22,7 +22,7 @@ as the bootloader (MinGW-w64, PE/COFF, subsystem 10, entry `efi_main`).
 
 `cmake --build build --target esp` copies it to `EFI/BOOT/OINSTALL.EFI`
 inside the ESP image. `tools/iso-creator/iso_creator.py` wraps that ESP as
-`efi.img` (the El Torito boot image), so it is on the ISO. The ORIGIN boot
+`efi.img` (the El Torito boot image), so it is on the ISO. The ORIXIN boot
 menu lists every `*.efi` in `\EFI\BOOT\`, so it appears as a menu entry.
 
 ## Test
