@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,7 +16,7 @@
 /*
  * Kernel memory-map diagnostic utility.
  *
- * Displays the UEFI memory descriptors supplied through ORIGIN_BOOT_INFO.
+ * Displays the UEFI memory descriptors supplied through ORIXIN_BOOT_INFO.
  * Output is recorded in the "memory" log component and nothing is printed
  * at boot. View it from the kernel shell:
  *
@@ -32,11 +32,11 @@
 #include <stddef.h>
 #include <limits.h>
 
-#include <origin/boot/boot_info.h>
-#include <origin/lib/format.h>
-#include <origin/log/log.h>
-#include <origin/mm/memory_map.h>
-#include <origin/tests/memory/memory_map_dump.h>
+#include <orixin/boot/boot_info.h>
+#include <orixin/lib/format.h>
+#include <orixin/log/log.h>
+#include <orixin/mm/memory_map.h>
+#include <orixin/tests/memory/memory_map_dump.h>
 
 #define MM_TYPE_COUNT 16U
 
@@ -71,13 +71,13 @@ static const char *memory_type_name(uint32_t type)
 static void format_size(char *buffer, size_t capacity, uint64_t bytes)
 {
     if (bytes >= (1ULL << 30))
-        origin_snprintf(buffer, capacity, "%lu GiB",
+        orixin_snprintf(buffer, capacity, "%lu GiB",
                         (unsigned long)(bytes >> 30));
     else if (bytes >= (1ULL << 20))
-        origin_snprintf(buffer, capacity, "%lu MiB",
+        orixin_snprintf(buffer, capacity, "%lu MiB",
                         (unsigned long)(bytes >> 20));
     else
-        origin_snprintf(buffer, capacity, "%lu KiB",
+        orixin_snprintf(buffer, capacity, "%lu KiB",
                         (unsigned long)(bytes >> 10));
 }
 
@@ -86,11 +86,11 @@ static void format_size(char *buffer, size_t capacity, uint64_t bytes)
  *
  * Descriptor traversal uses the firmware-provided descriptor stride
  * rather than assuming that descriptors are tightly packed according
- * to sizeof(ORIGIN_EFI_MEMORY_DESCRIPTOR).
+ * to sizeof(ORIXIN_EFI_MEMORY_DESCRIPTOR).
  *
  * Invalid map metadata is rejected before descriptor traversal.
  */
-void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
+void orixin_test_dump_memory_map(const ORIXIN_BOOT_INFO *boot_info)
 {
     if (boot_info == NULL)
     {
@@ -101,7 +101,7 @@ void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
     if (boot_info->memory_map == 0 ||
         boot_info->memory_map_size == 0 ||
         boot_info->memory_descriptor_size <
-            ORIGIN_EFI_MEMORY_DESCRIPTOR_MIN_SIZE ||
+            ORIXIN_EFI_MEMORY_DESCRIPTOR_MIN_SIZE ||
         boot_info->memory_descriptor_size >
             boot_info->memory_map_size ||
         boot_info->memory_map >
@@ -133,19 +133,19 @@ void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
 
     for (uint64_t i = 0; i < count; ++i)
     {
-        const ORIGIN_EFI_MEMORY_DESCRIPTOR *desc =
-            (const ORIGIN_EFI_MEMORY_DESCRIPTOR *)(const void *)
+        const ORIXIN_EFI_MEMORY_DESCRIPTOR *desc =
+            (const ORIXIN_EFI_MEMORY_DESCRIPTOR *)(const void *)
                 (map + i * stride);
 
         /* Reject descriptors whose page count cannot be converted to bytes. */
-        if (desc->number_of_pages > UINT64_MAX / ORIGIN_PAGE_SIZE)
+        if (desc->number_of_pages > UINT64_MAX / ORIXIN_PAGE_SIZE)
         {
             KLOG_WARN(MM, "descriptor #%lu has an invalid page count; "
                           "skipped", (unsigned long)i);
             continue;
         }
 
-        uint64_t size = desc->number_of_pages * ORIGIN_PAGE_SIZE;
+        uint64_t size = desc->number_of_pages * ORIXIN_PAGE_SIZE;
         uint32_t bucket =
             desc->type < MM_TYPE_COUNT ? desc->type : MM_TYPE_COUNT - 1U;
 
@@ -178,7 +178,7 @@ void origin_test_dump_memory_map(const ORIGIN_BOOT_INFO *boot_info)
             continue;
 
         format_size(size_text, sizeof(size_text),
-                    type_pages[type] * ORIGIN_PAGE_SIZE);
+                    type_pages[type] * ORIXIN_PAGE_SIZE);
 
         KLOG_INFO(MM, "  %-26s %4lu region(s) %9lu pages  %s",
                   memory_type_name(type),

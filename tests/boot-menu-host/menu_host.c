@@ -1,8 +1,8 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -177,7 +177,7 @@ int main(int argc, char **argv)
         NavStart = 1500000; NavEnd = 2800000;
         K(3000000, END, 0); Shot(3400000, "nav_end");
         K(3600000, HOME, 0); Shot(4000000, "nav_home");
-        K(4200000, '\0', '\r'); /* ORIGIN OS */
+        K(4200000, '\0', '\r'); /* ORIXIN OS */
         Keys[KeyCount - 1].Scan = 0; Keys[KeyCount - 1].Ch = '\r';
     } else if (!strcmp(Scenario, "debug")) {
         K(1300000, DOWN, 0); Shot(1700000, "debug_sel"); K(1900000, 0, '\r');

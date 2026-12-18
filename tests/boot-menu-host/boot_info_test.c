@@ -1,8 +1,8 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -37,29 +37,29 @@ int main(void)
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE M = {0}; M.Info=&MI; M.FrameBufferBase=0x80000000; M.FrameBufferSize=1920*1080*4;
     EFI_GRAPHICS_OUTPUT_PROTOCOL G = {0}; G.Mode=&M;
 
-    BOOT_INFO_PARAMS P = { ORIGIN_BOOT_MODE_DEBUG, 0x100000, 0x20000, 0x101000 };
-    ORIGIN_BOOT_INFO *I = NULL;
+    BOOT_INFO_PARAMS P = { ORIXIN_BOOT_MODE_DEBUG, 0x100000, 0x20000, 0x101000 };
+    ORIXIN_BOOT_INFO *I = NULL;
     EFI_STATUS S = BootInfoCreate(&ST, &G, &P, &I);
     int bad = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL: %s\n", #c); bad++; } } while (0)
     CHECK(S == EFI_SUCCESS && I);
-    CHECK(I->magic == ORIGIN_BOOT_MAGIC);
-    CHECK(I->struct_size == sizeof(ORIGIN_BOOT_INFO));
-    CHECK(I->boot_mode == ORIGIN_BOOT_MODE_DEBUG);
-    CHECK(I->flags & ORIGIN_BOOT_FLAG_DEBUG);
-    CHECK(I->flags & ORIGIN_BOOT_FLAG_FRAMEBUFFER);
-    CHECK(I->flags & ORIGIN_BOOT_FLAG_ACPI); CHECK(I->flags & ORIGIN_BOOT_FLAG_ACPI_XSDT);
+    CHECK(I->magic == ORIXIN_BOOT_MAGIC);
+    CHECK(I->struct_size == sizeof(ORIXIN_BOOT_INFO));
+    CHECK(I->boot_mode == ORIXIN_BOOT_MODE_DEBUG);
+    CHECK(I->flags & ORIXIN_BOOT_FLAG_DEBUG);
+    CHECK(I->flags & ORIXIN_BOOT_FLAG_FRAMEBUFFER);
+    CHECK(I->flags & ORIXIN_BOOT_FLAG_ACPI); CHECK(I->flags & ORIXIN_BOOT_FLAG_ACPI_XSDT);
     CHECK(I->acpi_rsdp == (uint64_t)(UINTN)Rsdp);
-    CHECK(I->flags & ORIGIN_BOOT_FLAG_SMBIOS); CHECK(I->smbios_entry == (uint64_t)(UINTN)Smb3);
-    CHECK(I->flags & ORIGIN_BOOT_FLAG_SECURE_BOOT);
-    CHECK(!(I->flags & ORIGIN_BOOT_FLAG_RNG));
+    CHECK(I->flags & ORIXIN_BOOT_FLAG_SMBIOS); CHECK(I->smbios_entry == (uint64_t)(UINTN)Smb3);
+    CHECK(I->flags & ORIXIN_BOOT_FLAG_SECURE_BOOT);
+    CHECK(!(I->flags & ORIXIN_BOOT_FLAG_RNG));
     CHECK(I->rng_seed[0] == 0 && I->rng_seed[31] == 0);          /* no weak seed left behind */
-    CHECK(I->flags & ORIGIN_BOOT_FLAG_RTC && I->boot_time_year == 2026 && I->boot_time_second == 7);
-    CHECK(!strcmp(I->firmware_vendor, "EDK II")); CHECK(!strcmp(I->bootloader_name, "ORIGIN BOOT"));
+    CHECK(I->flags & ORIXIN_BOOT_FLAG_RTC && I->boot_time_year == 2026 && I->boot_time_second == 7);
+    CHECK(!strcmp(I->firmware_vendor, "EDK II")); CHECK(!strcmp(I->bootloader_name, "ORIXIN BOOT"));
     CHECK(I->cmdline && !strcmp((char *)(UINTN)I->cmdline, "boot=debug") && I->cmdline_size == 11);
     CHECK(I->kernel_phys_base == 0x100000 && I->kernel_phys_size == 0x20000 && I->kernel_entry == 0x101000);
     CHECK(I->efi_config_table_count == 2 && I->efi_revision == 0x2003C && I->firmware_revision == 0x10000);
     CHECK(I->memory_map == 0 && I->reserved0 == 0);
-    if (bad) printf("%d FAILED\n", bad); else printf("all BootInfo checks passed (struct %zu bytes)\n", sizeof(ORIGIN_BOOT_INFO));
+    if (bad) printf("%d FAILED\n", bad); else printf("all BootInfo checks passed (struct %zu bytes)\n", sizeof(ORIXIN_BOOT_INFO));
     return bad;
 }

@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -31,7 +31,7 @@ EFI_STATUS EFIAPI efi_main(
 
     SystemTable->ConOut->OutputString(
         SystemTable->ConOut,
-        L"Hello from ORIGIN TEST.EFI!\r\n"
+        L"Hello from ORIXIN TEST.EFI!\r\n"
     );
 
     SystemTable->ConOut->OutputString(

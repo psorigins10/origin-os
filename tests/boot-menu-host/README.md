@@ -11,7 +11,7 @@ sh tests/boot-menu-host/run.sh
 
 - Boot Services: memory, events, timers, `WaitForEvent`, `Stall`.
 - A framebuffer in RAM (any resolution, BGRX or RGBX).
-- The clock (`-DORIGIN_UI_HOST_TEST` replaces the TSC reading), so runs are
+- The clock (`-DORIXIN_UI_HOST_TEST` replaces the TSC reading), so runs are
   deterministic and idle time is skipped.
 - Key presses from a script, and a few extra boot entries.
 
@@ -33,7 +33,7 @@ out of keys while the menu is idle stops with "deadlock"; that means the script
 ended, not that the menu hung.
 
 `boot_info_test` builds a fake system table (ACPI 2.0, SMBIOS 3, Secure Boot on,
-no RNG) and checks every field of `ORIGIN_BOOT_INFO`.
+no RNG) and checks every field of `ORIXIN_BOOT_INFO`.
 
 ## Limits
 

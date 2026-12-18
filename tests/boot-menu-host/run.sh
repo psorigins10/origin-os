@@ -17,8 +17,8 @@ CFLAGS="-std=gnu11 -fshort-wchar -Wall -Wextra -Wno-unused-parameter \
 gcc $CFLAGS "$HERE/boot_info_test.c" "$ROOT/bootloader/src/boot/boot_info.c" -o "$OUT/boot_info_test"
 "$OUT/boot_info_test"
 
-# Boot menu: ORIGIN_UI_HOST_TEST swaps the TSC clock for the fake one.
-gcc -O2 $CFLAGS -DORIGIN_UI_HOST_TEST "$HERE/menu_host.c" \
+# Boot menu: ORIXIN_UI_HOST_TEST swaps the TSC clock for the fake one.
+gcc -O2 $CFLAGS -DORIXIN_UI_HOST_TEST "$HERE/menu_host.c" \
   "$ROOT/bootloader/src/boot/boot_menu.c" "$ROOT/bootloader/src/graphics/graphics.c" \
   -o "$OUT/menu_host"
 
