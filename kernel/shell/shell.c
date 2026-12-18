@@ -129,7 +129,7 @@ static void cmd_help(void)
 {
     printk_color("Commands\n", ORIGIN_COLOR_GREEN);
     printk("  help                  show this help\n");
-    printk("  clear                 clear the screen\n");
+    printk("  clr                   clear the screen\n");
     printk("  log                   enter log mode (then: list, show, "
            "watch, exit)\n");
     printk("  log help              help for the log commands\n");
@@ -407,7 +407,7 @@ static void execute(char *text)
 
     if (equals(argv[0], "help"))
         cmd_help();
-    else if (equals(argv[0], "clear"))
+    else if (equals(argv[0], "clr"))
         console_clear();
     else if (equals(argv[0], "log"))
     {
