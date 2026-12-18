@@ -1,11 +1,11 @@
 ;
-; ORIGIN OS
+; ORIXIN OS
 ; x86-64 Operating System
 ;
-; Copyright (c) 2026 ORIGIN OS Contributors
+; Copyright (c) 2026 ORIXIN OS Contributors
 ;
-; Author:     Parav Sharma (PSOrigins)
-; Contact:    psorigins10@gmail.com
+; Author:     Parav Sharma (PSOrixins)
+; Contact:    psorixins@gmail.com
 ;
 ; Licensed under the Apache License, Version 2.0.
 ; See the LICENSE file in the project root for details.
@@ -20,12 +20,12 @@ section .text
 global register_capture
 
 ;
-; void register_capture(ORIGIN_REGISTER_CONTEXT *context)
+; void register_capture(ORIXIN_REGISTER_CONTEXT *context)
 ;
 ; Captures a software snapshot of the current register state.
 ;
 ; x86-64 System V ABI:
-;   RDI = pointer to ORIGIN_REGISTER_CONTEXT
+;   RDI = pointer to ORIXIN_REGISTER_CONTEXT
 ;
 ; RDI contains the context pointer rather than the caller's
 ; original RDI value.

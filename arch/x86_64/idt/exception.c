@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -15,11 +15,11 @@
 
 #include <stdint.h>
 
-#include <origin/arch/x86_64/idt/exception.h>
-#include <origin/arch/x86_64/idt/irq.h>
-#include <origin/console/console.h>
-#include <origin/drivers/serial/serial.h>
-#include <origin/printk/printk.h>
+#include <orixin/arch/x86_64/idt/exception.h>
+#include <orixin/arch/x86_64/idt/irq.h>
+#include <orixin/console/console.h>
+#include <orixin/drivers/serial/serial.h>
+#include <orixin/printk/printk.h>
 
 /*
  * Formats a 64-bit value as a fixed-width hexadecimal string.
@@ -53,7 +53,7 @@ static void format_hex64(char buffer[19], uint64_t value)
  */
 static void report(const char *text)
 {
-    printk_color(text, ORIGIN_COLOR_RED);
+    printk_color(text, ORIXIN_COLOR_RED);
     serial_write(text);
 }
 
@@ -79,7 +79,7 @@ static void report_value(const char *label, uint64_t value)
  * is a fatal CPU exception: the state is reported and the kernel
  * halts.
  */
-void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
+void exception_dispatcher(ORIXIN_EXCEPTION_FRAME *frame)
 {
     /*
      * A null frame indicates an invalid exception-entry state.
@@ -98,7 +98,7 @@ void exception_dispatcher(ORIGIN_EXCEPTION_FRAME *frame)
         return;
 
     /* Report the exception and its associated processor state. */
-    report("\nORIGIN OS: FATAL EXCEPTION\n");
+    report("\nORIXIN OS: FATAL EXCEPTION\n");
     report_value("Vector: ", frame->vector);
     report_value("\nError code: ", frame->error_code);
     report_value("\nRIP: ", frame->rip);

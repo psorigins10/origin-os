@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,7 +16,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <origin/arch/x86_64/idt/idt.h>
+#include <orixin/arch/x86_64/idt/idt.h>
 
 /*
  * Present, ring-0, 64-bit interrupt gate.
@@ -25,19 +25,19 @@
  * Interrupt gates also clear IF when the processor enters the handler.
  */
 #define IDT_GATE_PRESENT_RING0_INTERRUPT \
-    (ORIGIN_IDT_PRESENT | ORIGIN_IDT_DPL0 | \
-     ORIGIN_IDT_INTERRUPT_GATE)
+    (ORIXIN_IDT_PRESENT | ORIXIN_IDT_DPL0 | \
+     ORIXIN_IDT_INTERRUPT_GATE)
 
 /* CPU exceptions occupy vectors 0-31. */
-#define ORIGIN_EXCEPTION_COUNT 32U
+#define ORIXIN_EXCEPTION_COUNT 32U
 
 /* The double-fault gate uses a dedicated stack through IST1. */
-#define ORIGIN_DOUBLE_FAULT_VECTOR 8U
-#define ORIGIN_DOUBLE_FAULT_IST    1U
+#define ORIXIN_DOUBLE_FAULT_VECTOR 8U
+#define ORIXIN_DOUBLE_FAULT_IST    1U
 
 /* Legacy PIC IRQs 0-15 are remapped to vectors 32-47. */
-#define ORIGIN_IRQ_VECTOR_BASE 32U
-#define ORIGIN_IRQ_COUNT       16U
+#define ORIXIN_IRQ_VECTOR_BASE 32U
+#define ORIXIN_IRQ_COUNT       16U
 
 /* Verify the architectural size of an x86-64 IDT gate. */
 _Static_assert(
@@ -46,7 +46,7 @@ _Static_assert(
 );
 
 /* Keep the IDT aligned for predictable access and inspection. */
-static IDT_GATE idt[ORIGIN_IDT_ENTRIES]
+static IDT_GATE idt[ORIXIN_IDT_ENTRIES]
     __attribute__((aligned(16)));
 
 static IDTR idtr;
@@ -60,10 +60,10 @@ extern void idt_read(IDTR *idtr_pointer);
  *
  * isr_stub_table[n] is the entry stub for CPU exception vector n.
  * irq_stub_table[n] is the entry stub for hardware IRQ n, which is
- * delivered on vector ORIGIN_IRQ_VECTOR_BASE + n after PIC remapping.
+ * delivered on vector ORIXIN_IRQ_VECTOR_BASE + n after PIC remapping.
  */
-extern void *isr_stub_table[ORIGIN_EXCEPTION_COUNT];
-extern void *irq_stub_table[ORIGIN_IRQ_COUNT];
+extern void *isr_stub_table[ORIXIN_EXCEPTION_COUNT];
+extern void *irq_stub_table[ORIXIN_IRQ_COUNT];
 
 /*
  * Configures one IDT entry.
@@ -85,7 +85,7 @@ static void idt_set_gate(
         (uint16_t)(handler_address & 0xFFFF);
 
     /* Select the kernel code segment from the GDT. */
-    gate->selector = ORIGIN_GDT_KERNEL_CODE_SELECTOR;
+    gate->selector = ORIXIN_GDT_KERNEL_CODE_SELECTOR;
 
     /* Encode the three-bit Interrupt Stack Table index. */
     gate->ist = ist_index & 0x07;
@@ -114,7 +114,7 @@ static void idt_set_gate(
 void idt_init(void)
 {
     /* Clear all IDT entries before installing handlers. */
-    for (size_t i = 0; i < ORIGIN_IDT_ENTRIES; ++i)
+    for (size_t i = 0; i < ORIXIN_IDT_ENTRIES; ++i)
     {
         idt[i] = (IDT_GATE){0};
     }
@@ -124,11 +124,11 @@ void idt_init(void)
     idtr.base = (uint64_t)(uintptr_t)idt;
 
     /* Install CPU exception vectors 0-31. */
-    for (uint8_t vector = 0; vector < ORIGIN_EXCEPTION_COUNT; ++vector)
+    for (uint8_t vector = 0; vector < ORIXIN_EXCEPTION_COUNT; ++vector)
     {
         /* Double fault runs on its dedicated IST1 stack. */
-        uint8_t ist = (vector == ORIGIN_DOUBLE_FAULT_VECTOR)
-            ? ORIGIN_DOUBLE_FAULT_IST
+        uint8_t ist = (vector == ORIXIN_DOUBLE_FAULT_VECTOR)
+            ? ORIXIN_DOUBLE_FAULT_IST
             : 0;
 
         idt_set_gate(
@@ -139,10 +139,10 @@ void idt_init(void)
     }
 
     /* Install hardware IRQ vectors 32-47. */
-    for (uint8_t irq = 0; irq < ORIGIN_IRQ_COUNT; ++irq)
+    for (uint8_t irq = 0; irq < ORIXIN_IRQ_COUNT; ++irq)
     {
         idt_set_gate(
-            (uint8_t)(ORIGIN_IRQ_VECTOR_BASE + irq),
+            (uint8_t)(ORIXIN_IRQ_VECTOR_BASE + irq),
             (uintptr_t)irq_stub_table[irq],
             0
         );

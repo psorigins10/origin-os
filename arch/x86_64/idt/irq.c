@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -17,15 +17,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "origin/arch/x86_64/idt/irq.h"
-#include "origin/drivers/pic/pic.h"
-#include "origin/log/log.h"
+#include "orixin/arch/x86_64/idt/irq.h"
+#include "orixin/drivers/pic/pic.h"
+#include "orixin/log/log.h"
 
-static origin_irq_handler_t irq_handlers[ORIGIN_PIC_IRQ_COUNT];
+static orixin_irq_handler_t irq_handlers[ORIXIN_PIC_IRQ_COUNT];
 
-bool irq_register(uint8_t irq, origin_irq_handler_t handler)
+bool irq_register(uint8_t irq, orixin_irq_handler_t handler)
 {
-    if (irq >= ORIGIN_PIC_IRQ_COUNT || handler == NULL)
+    if (irq >= ORIXIN_PIC_IRQ_COUNT || handler == NULL)
         return false;
 
     irq_handlers[irq] = handler;
@@ -39,16 +39,16 @@ bool irq_register(uint8_t irq, origin_irq_handler_t handler)
     return true;
 }
 
-bool irq_dispatch(const ORIGIN_EXCEPTION_FRAME *frame)
+bool irq_dispatch(const ORIXIN_EXCEPTION_FRAME *frame)
 {
     if (frame == NULL ||
-        frame->vector < ORIGIN_PIC_VECTOR_BASE ||
-        frame->vector >= ORIGIN_PIC_VECTOR_BASE + ORIGIN_PIC_IRQ_COUNT)
+        frame->vector < ORIXIN_PIC_VECTOR_BASE ||
+        frame->vector >= ORIXIN_PIC_VECTOR_BASE + ORIXIN_PIC_IRQ_COUNT)
     {
         return false;
     }
 
-    uint8_t irq = (uint8_t)(frame->vector - ORIGIN_PIC_VECTOR_BASE);
+    uint8_t irq = (uint8_t)(frame->vector - ORIXIN_PIC_VECTOR_BASE);
 
     /* Spurious interrupts get no handler call and no normal EOI. */
     if (pic_irq_is_spurious(irq))

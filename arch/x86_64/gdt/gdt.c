@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,8 +16,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <origin/arch/x86_64/gdt/gdt.h>
-#include <origin/arch/x86_64/gdt/tss.h>
+#include <orixin/arch/x86_64/gdt/gdt.h>
+#include <orixin/arch/x86_64/gdt/tss.h>
 
 /* Size of the dedicated double-fault interrupt stack. */
 #define IST_STACK_SIZE (16U * 1024U)
@@ -45,7 +45,7 @@ _Static_assert(
 );
 
 /* Keep the TSS at a stable, 16-byte-aligned address. */
-static ORIGIN_TSS tss __attribute__((aligned(16)));
+static ORIXIN_TSS tss __attribute__((aligned(16)));
 
 /* Dedicated stack used by the double-fault handler through IST1. */
 static uint8_t double_fault_stack[IST_STACK_SIZE]
@@ -123,10 +123,10 @@ void gdt_init(void)
     gdt_pointer.base = (uint64_t)(uintptr_t)gdt;
 
     /* Initialize the TSS and all reserved fields to zero. */
-    tss = (ORIGIN_TSS){0};
+    tss = (ORIXIN_TSS){0};
 
     /* Place the I/O bitmap beyond the end of the TSS. */
-    tss.iomap_base = (uint16_t)sizeof(ORIGIN_TSS);
+    tss.iomap_base = (uint16_t)sizeof(ORIXIN_TSS);
 
     /*
      * Configure IST1 to point to the top of the dedicated stack.
