@@ -1,8 +1,8 @@
-# ORIGIN OS ISO Builder
+# ORIXIN OS ISO Builder
 
 > **Note:** If you want less manual setup, use the [USB Creator](../usb-creator/README.md) instead.
 
-`iso_creator.py` creates a UEFI-bootable `origin-os.iso` from the ORIGIN OS CMake build artifacts. It supports **Linux and Windows** and uses Python to orchestrate CMake and `xorriso`.
+`iso_creator.py` creates a UEFI-bootable `orixin-os.iso` from the ORIXIN OS CMake build artifacts. It supports **Linux and Windows** and uses Python to orchestrate CMake and `xorriso`.
 
 The generated image uses an EFI El Torito boot entry. It is intended for x86-64 UEFI systems and does not provide legacy BIOS boot support.
 
@@ -10,10 +10,10 @@ The generated image uses an EFI El Torito boot entry. It is intended for x86-64 
 
 - Python 3.8 or newer
 - CMake 3.24 or newer
-- A configured and buildable ORIGIN OS source tree
+- A configured and buildable ORIXIN OS source tree
 - `xorriso` available on `PATH`, or its path supplied with `--xorriso`
 
-The project's normal toolchain requirements also apply. See the main ORIGIN OS build documentation for compiler, NASM, and firmware dependencies.
+The project's normal toolchain requirements also apply. See the main ORIXIN OS build documentation for compiler, NASM, and firmware dependencies.
 
 ### Linux
 
@@ -55,7 +55,7 @@ Use a Python installation visible from the terminal where you run the script. Th
 
 ## Build the ISO
 
-Run these commands from the ORIGIN OS repository root.
+Run these commands from the ORIXIN OS repository root.
 
 First, configure the project:
 
@@ -88,15 +88,15 @@ By default, the script:
 1. Uses the repository-root `build/` directory.
 2. Invokes the CMake `esp` target to generate the FAT EFI System Partition image.
 3. Stages the bootloader, kernel, and ESP image.
-4. Creates `origin-os.iso` in the repository root.
+4. Creates `orixin-os.iso` in the repository root.
 
 ## Command-line options
 
 | Option | Description |
 | --- | --- |
 | `-b`, `--build-dir PATH` | CMake build directory. Defaults to `build/` in the repository root. |
-| `-o`, `--output PATH` | Output ISO path. Defaults to `origin-os.iso` in the repository root. |
-| `--volume-label LABEL` | ISO volume label. Defaults to `ORIGIN_OS`. |
+| `-o`, `--output PATH` | Output ISO path. Defaults to `orixin-os.iso` in the repository root. |
+| `--volume-label LABEL` | ISO volume label. Defaults to `ORIXIN_OS`. |
 | `--xorriso PATH` | Explicit path to the `xorriso` executable. |
 | `--no-build` | Skip the CMake `esp` target and use existing build artifacts. |
 | `-h`, `--help` | Display command-line help. |
@@ -106,7 +106,7 @@ Examples:
 Create an ISO at a custom location:
 
 ```bash
-python3 tools/iso-creator/iso_creator.py --output releases/origin-os.iso
+python3 tools/iso-creator/iso_creator.py --output releases/orixin-os.iso
 ```
 
 Use an existing build without invoking CMake:
@@ -118,7 +118,7 @@ python3 tools/iso-creator/iso_creator.py --no-build
 Use a non-default CMake build directory:
 
 ```bash
-python3 tools/iso-creator/iso_creator.py --build-dir out/build --output out/origin-os.iso
+python3 tools/iso-creator/iso_creator.py --build-dir out/build --output out/orixin-os.iso
 ```
 
 On Windows, use `py -3` and Windows path separators as appropriate.
@@ -150,20 +150,20 @@ Check that the file exists and inspect its size.
 **Linux**
 
 ```bash
-ls -lh origin-os.iso
-file origin-os.iso
+ls -lh orixin-os.iso
+file orixin-os.iso
 ```
 
 **Windows PowerShell**
 
 ```powershell
-Get-Item .\origin-os.iso | Format-List Name,Length,LastWriteTime
+Get-Item .\orixin-os.iso | Format-List Name,Length,LastWriteTime
 ```
 
 If `xorriso` is available, inspect the El Torito boot information:
 
 ```bash
-xorriso -indev origin-os.iso -report_el_torito plain
+xorriso -indev orixin-os.iso -report_el_torito plain
 ```
 
 For a release, test the ISO with UEFI firmware in QEMU (for example, OVMF) and then on physical UEFI hardware. Successful ISO creation and a non-empty output file do not, by themselves, prove that the operating system boots correctly.

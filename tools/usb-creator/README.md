@@ -1,10 +1,10 @@
-# Origin OS USB Creator
+# Orixin OS USB Creator
 
-A standard-library Python utility to prepare a physical USB drive for booting Origin OS on x86_64 UEFI systems.
+A standard-library Python utility to prepare a physical USB drive for booting Orixin OS on x86_64 UEFI systems.
 
 ## Requirements
 
-- Build ORIGIN OS first, from the repository root:
+- Build ORIXIN OS first, from the repository root:
   ```sh
   cmake --preset default
   cmake --build --preset default
@@ -22,13 +22,13 @@ From the repository root:
 Open PowerShell or Command Prompt as Administrator:
 
 ```sh
-python tools/usb-creator/origin_usb.py
+python tools/usb-creator/orixin_usb.py
 ```
 
 ### Linux
 
 ```sh
-sudo python3 tools/usb-creator/origin_usb.py
+sudo python3 tools/usb-creator/orixin_usb.py
 ```
 
 The creator lists eligible USB disks. Choose the intended disk, then type `ERASE` and confirm the disk identifier. It creates a GPT partition table and a FAT32 EFI partition, then copies:

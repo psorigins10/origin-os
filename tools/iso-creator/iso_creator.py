@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-ORIGIN OS
+ORIXIN OS
 x86-64 Operating System
 
-Copyright (c) 2026 ORIGIN OS Contributors
+Copyright (c) 2026 ORIXIN OS Contributors
 
-Author:     Parav Sharma (PSOrigins)
-Contact:    psorigins10@gmail.com
+Author:     Parav Sharma (PSOrixins)
+Contact:    psorixins@gmail.com
 
 Licensed under the Apache License, Version 2.0.
 See the LICENSE file in the project root for details.
 
 SPDX-License-Identifier: Apache-2.0
 
-Create a UEFI-bootable ORIGIN OS ISO image from the CMake build artifacts.
+Create a UEFI-bootable ORIXIN OS ISO image from the CMake build artifacts.
 
 The ISO contains the bootloader and kernel as ordinary ISO files, plus the
 generated FAT EFI System Partition image used by the UEFI El Torito boot entry.
@@ -35,12 +35,12 @@ from typing import List, Optional
 SCRIPT_PATH = Path(__file__).resolve()
 
 # The script is located at tools/iso-creator/iso_creator.py.
-# parents[2] resolves to the ORIGIN OS project root.
+# parents[2] resolves to the ORIXIN OS project root.
 REPO_ROOT = SCRIPT_PATH.parents[2]
 
 DEFAULT_BUILD_DIR = REPO_ROOT / "build"
-DEFAULT_OUTPUT = REPO_ROOT / "origin-os.iso"
-DEFAULT_VOLUME_LABEL = "ORIGIN_OS"
+DEFAULT_OUTPUT = REPO_ROOT / "orixin-os.iso"
+DEFAULT_VOLUME_LABEL = "ORIXIN_OS"
 
 BOOTLOADER_RELATIVE = Path("artifacts") / "bootloader" / "BOOTX64.EFI"
 KERNEL_RELATIVE = Path("artifacts") / "kernel" / "kernel.elf"
@@ -76,7 +76,7 @@ def require_file(path: Path, description: str) -> None:
     if not path.is_file():
         raise IsoBuildError(
             f"Missing {description}: {path}\n"
-            "Build ORIGIN OS first, or omit --no-build to let this script "
+            "Build ORIXIN OS first, or omit --no-build to let this script "
             "build the ESP target."
         )
 
@@ -124,7 +124,7 @@ def prepare_build(build_dir: Path, *, no_build: bool) -> None:
     if cmake is None:
         raise IsoBuildError("CMake was not found in PATH.")
 
-    print("Building the ORIGIN OS EFI System Partition...")
+    print("Building the ORIXIN OS EFI System Partition...")
 
     run_command(
         [cmake, "--build", str(build_dir), "--target", "esp"],
@@ -207,7 +207,7 @@ def create_iso(
 
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Create a UEFI-bootable ORIGIN OS ISO image."
+        description="Create a UEFI-bootable ORIXIN OS ISO image."
     )
 
     parser.add_argument(
@@ -287,7 +287,7 @@ def main() -> int:
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="origin-iso-") as temporary_dir:
+    with tempfile.TemporaryDirectory(prefix="orixin-iso-") as temporary_dir:
         staging_dir = Path(temporary_dir) / "iso-root"
         staging_dir.mkdir()
 
@@ -305,7 +305,7 @@ def main() -> int:
             volume_label=volume_label,
         )
 
-    print("\nORIGIN OS ISO created successfully.")
+    print("\nORIXIN OS ISO created successfully.")
     print(f"  Output:     {output_path}")
     print("  Bootloader: EFI/BOOT/BOOTX64.EFI")
     print("  Kernel:     boot/kernel.elf")
