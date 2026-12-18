@@ -27,7 +27,7 @@
  * UEFI conventional memory type.
  *
  * Only EfiConventionalMemory regions are eligible for inclusion in the
- * initial physical page allocator's free-page pool. Other firmware memory
+ * physical page allocator's free-page pool. Other firmware memory
  * types remain reserved.
  */
 #define ORIXIN_EFI_CONVENTIONAL_MEMORY 7U
@@ -53,29 +53,13 @@ typedef struct {
     ((uint64_t)sizeof(ORIXIN_EFI_MEMORY_DESCRIPTOR))
 
 /*
- * Summary information collected while validating the memory map.
+ * Summary information collected while importing the memory map.
+ * See orixin_memory_init() in <orixin/mm/memory_init.h>.
  */
 typedef struct {
     uint64_t descriptor_count;
     uint64_t conventional_region_count;
     uint64_t conventional_bytes;
 } ORIXIN_MEMORY_MAP_INFO;
-
-/*
- * Validates and imports the final UEFI memory map.
- *
- * The memory-map buffer remains owned by the bootloader and is not
- * copied, modified, or released by this function.
- *
- * @param boot_info Boot information containing the memory-map address,
- *                  buffer size, and descriptor stride.
- * @param info      Optional destination for memory-map summary information.
- * @return true if the memory map is valid and successfully initialized;
- *         false otherwise.
- */
-bool orixin_memory_map_init(
-    const ORIXIN_BOOT_INFO *boot_info,
-    ORIXIN_MEMORY_MAP_INFO *info
-);
 
 #endif

@@ -17,7 +17,9 @@
 #include <stddef.h>
 
 #include "orixin/boot/boot_info.h"
+#include "orixin/mm/memory_init.h"
 #include "orixin/mm/memory_map.h"
+#include "orixin/mm/pmm/buddy.h"
 #include "orixin/video/framebuffer.h"
 #include "orixin/printk/printk.h"
 #include "orixin/console/console.h"
@@ -236,7 +238,7 @@ void kernel_main(ORIXIN_BOOT_INFO *BootInfo)
      */
     ORIXIN_MEMORY_MAP_INFO memory_map_info = {0};
 
-    if (!orixin_memory_map_init(BootInfo, &memory_map_info))
+    if (!orixin_memory_init(BootInfo, &memory_map_info))
         boot_error("Invalid or unavailable memory map");
 
     KLOG_INFO(MM, "memory map initialized: %lu descriptors, "
@@ -244,6 +246,14 @@ void kernel_main(ORIXIN_BOOT_INFO *BootInfo)
               (unsigned long)memory_map_info.descriptor_count,
               (unsigned long)memory_map_info.conventional_region_count,
               (unsigned long)(memory_map_info.conventional_bytes >> 20));
+
+    ORIXIN_BUDDY_STATS buddy_stats;
+    orixin_buddy_get_stats(&buddy_stats);
+
+    KLOG_INFO(MM, "buddy allocator initialized: %lu pages managed, "
+                  "%lu pages free",
+              (unsigned long)buddy_stats.total_pages,
+              (unsigned long)buddy_stats.free_pages);
 
     /* Record the imported memory map (view: "log show memory"). */
     orixin_test_dump_memory_map(BootInfo);

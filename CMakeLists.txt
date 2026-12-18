@@ -182,8 +182,8 @@ set(ORIXIN_KERNEL_C_SOURCES
     kernel/panic/format.c
     kernel/lib/string.c
     kernel/lib/format.c
-    mm/memory_map.c
-    mm/phys.c
+    mm/memory_init.c
+    mm/pmm/buddy.c
     mm/page.c
     drivers/serial/serial.c
     drivers/pic/pic.c
