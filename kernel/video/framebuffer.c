@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -13,12 +13,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "origin/video/framebuffer.h"
-#include "origin/video/font8x16.h"
-#include "origin/video/font8x8.h"
+#include "orixin/video/framebuffer.h"
+#include "orixin/video/font8x16.h"
+#include "orixin/video/font8x8.h"
 
 /* Bootloader-provided framebuffer descriptor retained for drawing. */
-static ORIGIN_BOOT_INFO *g_fb;
+static ORIXIN_BOOT_INFO *g_fb;
 
 /**
  * Initialize the framebuffer using the bootloader-provided descriptor.
@@ -31,7 +31,7 @@ static ORIGIN_BOOT_INFO *g_fb;
  *
  * @param boot_info Boot information containing framebuffer metadata.
  */
-void framebuffer_init(ORIGIN_BOOT_INFO *boot_info)
+void framebuffer_init(ORIXIN_BOOT_INFO *boot_info)
 {
     if (boot_info == 0 ||
         boot_info->fb_base == 0 ||

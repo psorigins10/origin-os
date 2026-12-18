@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -17,13 +17,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "origin/shell/shell.h"
-#include "origin/console/console.h"
-#include "origin/drivers/input/keyboard.h"
-#include "origin/drivers/serial/serial.h"
-#include "origin/lib/format.h"
-#include "origin/log/log.h"
-#include "origin/printk/printk.h"
+#include "orixin/shell/shell.h"
+#include "orixin/console/console.h"
+#include "orixin/drivers/input/keyboard.h"
+#include "orixin/drivers/serial/serial.h"
+#include "orixin/lib/format.h"
+#include "orixin/log/log.h"
+#include "orixin/printk/printk.h"
 
 #define SHELL_LINE_MAX  112U
 #define SHELL_ARGS_MAX  8U
@@ -47,21 +47,21 @@ static bool equals(const char *a, const char *b)
 
 static const char *prompt_text(void)
 {
-    return log_mode ? "log> " : "origin> ";
+    return log_mode ? "log> " : "orixin> ";
 }
 
 static void print_prompt(void)
 {
-    printk_color(prompt_text(), ORIGIN_COLOR_GREEN);
+    printk_color(prompt_text(), ORIXIN_COLOR_GREEN);
 }
 
 static const char *sink_text(uint32_t sinks)
 {
     switch (sinks)
     {
-    case ORIGIN_LOG_SINK_DISPLAY:    return "the framebuffer display";
-    case ORIGIN_LOG_SINK_SERIAL: return "the serial port";
-    case ORIGIN_LOG_SINK_BOTH:    return "the framebuffer display and serial port";
+    case ORIXIN_LOG_SINK_DISPLAY:    return "the framebuffer display";
+    case ORIXIN_LOG_SINK_SERIAL: return "the serial port";
+    case ORIXIN_LOG_SINK_BOTH:    return "the framebuffer display and serial port";
     default:                      return "nowhere";
     }
 }
@@ -114,7 +114,7 @@ static void live_begin(void)
     blank[i++] = '\r';
     blank[i] = '\0';
 
-    console_writeLine(blank, ORIGIN_COLOR_WHITE);
+    console_writeLine(blank, ORIXIN_COLOR_WHITE);
 }
 
 static void live_end(void)
@@ -127,7 +127,7 @@ static void live_end(void)
 
 static void cmd_help(void)
 {
-    printk_color("Commands\n", ORIGIN_COLOR_GREEN);
+    printk_color("Commands\n", ORIXIN_COLOR_GREEN);
     printk("  help                  show this help\n");
     printk("  clr                   clear the screen\n");
     printk("  log                   enter log mode (then: list, show, "
@@ -137,17 +137,17 @@ static void cmd_help(void)
 
 static void cmd_log_help(void)
 {
-    printk_color("Log commands\n", ORIGIN_COLOR_GREEN);
+    printk_color("Log commands\n", ORIXIN_COLOR_GREEN);
     printk("  log list                          list log components\n");
     printk("  log show <comp|all> [options]     print recorded logs\n");
     printk("  log watch <comp|all> [sink]       stream new logs live\n");
     printk("  log unwatch [comp|all]            stop streaming\n");
     printk("  log clear <comp|all>              forget recorded logs\n");
-    printk_color("Where to print\n", ORIGIN_COLOR_GREEN);
+    printk_color("Where to print\n", ORIXIN_COLOR_GREEN);
     printk("  --display   framebuffer display (default)\n");
     printk("  --serial    COM1 hardware serial port\n");
     printk("  --both      framebuffer display and serial port\n");
-    printk_color("Other options for show\n", ORIGIN_COLOR_GREEN);
+    printk_color("Other options for show\n", ORIXIN_COLOR_GREEN);
     printk("  --level <error|warn|info|debug|trace>   hide noisier lines\n");
     printk("  -n <count>                              only the newest lines\n");
     printk("In log mode ('log' with no arguments) leave out the word "
@@ -157,26 +157,26 @@ static void cmd_log_help(void)
 static void cmd_log_list(void)
 {
     printk_color("Log components   (type 'log show <name>')\n",
-                 ORIGIN_COLOR_GREEN);
+                 ORIXIN_COLOR_GREEN);
     printk_color("  NAME       LINES  WATCH     DESCRIPTION\n",
-                 ORIGIN_COLOR_GRAY);
+                 ORIXIN_COLOR_GRAY);
 
-    for (int i = 0; i < (int)ORIGIN_LOGCH_COUNT; ++i)
+    for (int i = 0; i < (int)ORIXIN_LOGCH_COUNT; ++i)
     {
-        uint32_t watch = origin_log_watching(i);
+        uint32_t watch = orixin_log_watching(i);
         const char *watch_text =
-            watch == ORIGIN_LOG_SINK_BOTH ? "both" :
-            watch == ORIGIN_LOG_SINK_DISPLAY ? "display" :
-            watch == ORIGIN_LOG_SINK_SERIAL ? "serial" : "-";
+            watch == ORIXIN_LOG_SINK_BOTH ? "both" :
+            watch == ORIXIN_LOG_SINK_DISPLAY ? "display" :
+            watch == ORIXIN_LOG_SINK_SERIAL ? "serial" : "-";
 
-        printkf("  %-9s %5u  %-8s  %s\n", origin_log_name(i),
-                (unsigned)origin_log_count(i), watch_text,
-                origin_log_description(i));
+        printkf("  %-9s %5u  %-8s  %s\n", orixin_log_name(i),
+                (unsigned)orixin_log_count(i), watch_text,
+                orixin_log_description(i));
     }
 
     printkf("  %-9s %5u  %-8s  %s\n", "all",
-            (unsigned)origin_log_count(ORIGIN_LOG_ALL), "",
-            origin_log_description(ORIGIN_LOG_ALL));
+            (unsigned)orixin_log_count(ORIXIN_LOG_ALL), "",
+            orixin_log_description(ORIXIN_LOG_ALL));
 }
 
 /* Options shared by show, watch, unwatch and clear. */
@@ -192,8 +192,8 @@ typedef struct
 static const char *parse_log_args(int argc, char **argv, log_args_t *args)
 {
     args->component = -1;
-    args->sinks = ORIGIN_LOG_SINK_DISPLAY;
-    args->level = ORIGIN_LOG_TRACE;
+    args->sinks = ORIXIN_LOG_SINK_DISPLAY;
+    args->level = ORIXIN_LOG_TRACE;
     args->last_n = 0;
 
     for (int i = 0; i < argc; ++i)
@@ -201,12 +201,12 @@ static const char *parse_log_args(int argc, char **argv, log_args_t *args)
         const char *arg = argv[i];
 
         if (equals(arg, "--display") || equals(arg, "--qemu"))
-            args->sinks = ORIGIN_LOG_SINK_DISPLAY;
+            args->sinks = ORIXIN_LOG_SINK_DISPLAY;
         else if (equals(arg, "--serial") || equals(arg, "--console") ||
                  equals(arg, "--terminal"))
-            args->sinks = ORIGIN_LOG_SINK_SERIAL;
+            args->sinks = ORIXIN_LOG_SINK_SERIAL;
         else if (equals(arg, "--both") || equals(arg, "--screen"))
-            args->sinks = ORIGIN_LOG_SINK_BOTH;
+            args->sinks = ORIXIN_LOG_SINK_BOTH;
         else if (equals(arg, "--level"))
         {
             if (++i >= argc || (args->level = parse_level(argv[i])) < 0)
@@ -221,7 +221,7 @@ static const char *parse_log_args(int argc, char **argv, log_args_t *args)
             return "unknown option (type 'log help')";
         else if (args->component >= 0)
             return "only one component can be given";
-        else if ((args->component = origin_log_find(arg)) < 0)
+        else if ((args->component = orixin_log_find(arg)) < 0)
             return "unknown component (type 'log list')";
     }
 
@@ -230,7 +230,7 @@ static const char *parse_log_args(int argc, char **argv, log_args_t *args)
 
 static void fail(const char *message)
 {
-    printkf_color(ORIGIN_COLOR_RED, "%s\n", message);
+    printkf_color(ORIXIN_COLOR_RED, "%s\n", message);
 }
 
 static void cmd_log_show(int argc, char **argv)
@@ -251,30 +251,30 @@ static void cmd_log_show(int argc, char **argv)
             return;
         }
 
-    const char *name = origin_log_name(args.component);
+    const char *name = orixin_log_name(args.component);
 
-    if (origin_log_count(args.component) == 0)
+    if (orixin_log_count(args.component) == 0)
     {
         printkf("No logs recorded for '%s'.\n", name);
         return;
     }
 
-    if ((args.sinks & ORIGIN_LOG_SINK_SERIAL) != 0)
+    if ((args.sinks & ORIXIN_LOG_SINK_SERIAL) != 0)
     {
         char header[64];
 
-        origin_snprintf(header, sizeof(header),
-                        "===== ORIGIN OS log: %s =====\n", name);
+        orixin_snprintf(header, sizeof(header),
+                        "===== ORIXIN OS log: %s =====\n", name);
         serial_write(header);
     }
 
-    uint32_t shown = origin_log_show(args.component, args.sinks,
+    uint32_t shown = orixin_log_show(args.component, args.sinks,
                                      args.level, args.last_n);
 
-    if ((args.sinks & ORIGIN_LOG_SINK_SERIAL) != 0)
+    if ((args.sinks & ORIXIN_LOG_SINK_SERIAL) != 0)
         serial_write("===== end =====\n");
 
-    printkf_color(ORIGIN_COLOR_GRAY, "-- %u line(s) of '%s' shown on %s --\n",
+    printkf_color(ORIXIN_COLOR_GRAY, "-- %u line(s) of '%s' shown on %s --\n",
                   (unsigned)shown, name, sink_text(args.sinks));
 }
 
@@ -296,12 +296,12 @@ static void cmd_log_watch(int argc, char **argv)
             return;
         }
 
-    origin_log_watch(args.component, args.sinks);
+    orixin_log_watch(args.component, args.sinks);
 
-    printkf_color(ORIGIN_COLOR_GRAY,
+    printkf_color(ORIXIN_COLOR_GRAY,
                   "-- streaming new '%s' logs to %s; "
                   "'log unwatch' stops --\n",
-                  origin_log_name(args.component), sink_text(args.sinks));
+                  orixin_log_name(args.component), sink_text(args.sinks));
 }
 
 static void cmd_log_unwatch(int argc, char **argv)
@@ -316,11 +316,11 @@ static void cmd_log_unwatch(int argc, char **argv)
         }
 
     if (args.component < 0)
-        args.component = ORIGIN_LOG_ALL;
+        args.component = ORIXIN_LOG_ALL;
 
-    origin_log_watch(args.component, 0);
-    printkf_color(ORIGIN_COLOR_GRAY, "-- stopped streaming '%s' --\n",
-                  origin_log_name(args.component));
+    orixin_log_watch(args.component, 0);
+    printkf_color(ORIXIN_COLOR_GRAY, "-- stopped streaming '%s' --\n",
+                  orixin_log_name(args.component));
 }
 
 static void cmd_log_clear(int argc, char **argv)
@@ -340,9 +340,9 @@ static void cmd_log_clear(int argc, char **argv)
             return;
         }
 
-    origin_log_clear(args.component);
-    printkf_color(ORIGIN_COLOR_GRAY, "-- cleared '%s' --\n",
-                  origin_log_name(args.component));
+    orixin_log_clear(args.component);
+    printkf_color(ORIXIN_COLOR_GRAY, "-- cleared '%s' --\n",
+                  orixin_log_name(args.component));
 }
 
 /* argv[0] is the subcommand: list, show, watch, ... */
@@ -361,7 +361,7 @@ static void run_log(int argc, char **argv)
     else if (equals(argv[0], "clear"))
         cmd_log_clear(argc - 1, argv + 1);
     else
-        printkf_color(ORIGIN_COLOR_RED,
+        printkf_color(ORIXIN_COLOR_RED,
                       "Unknown log command '%s'. Type 'log help'.\n",
                       argv[0]);
 }
@@ -395,7 +395,7 @@ static void execute(char *text)
             equals(argv[0], "quit"))
         {
             log_mode = false;
-            printk_color("Left log mode.\n", ORIGIN_COLOR_GRAY);
+            printk_color("Left log mode.\n", ORIXIN_COLOR_GRAY);
         }
         else if (equals(argv[0], "log"))
             run_log(argc - 1, argv + 1);
@@ -415,13 +415,13 @@ static void execute(char *text)
         {
             log_mode = true;
             printk_color("Log mode. Try: list, show memory --display, "
-                         "help, exit\n", ORIGIN_COLOR_GRAY);
+                         "help, exit\n", ORIXIN_COLOR_GRAY);
         }
         else
             run_log(argc - 1, argv + 1);
     }
     else
-        printkf_color(ORIGIN_COLOR_RED,
+        printkf_color(ORIXIN_COLOR_RED,
                       "Unknown command '%s'. Type 'help'.\n", argv[0]);
 }
 
@@ -462,7 +462,7 @@ void shell_init(void)
     line[0] = '\0';
     log_mode = false;
 
-    origin_log_set_live_hooks(live_begin, live_end);
+    orixin_log_set_live_hooks(live_begin, live_end);
     print_prompt();
 }
 

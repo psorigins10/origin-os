@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -15,13 +15,13 @@
 
 #include <stdint.h>
 
-#include "origin/kernel/panic/panic.h"
-#include "origin/kernel/panic/format.h"
-#include "origin/kernel/panic/register_context.h"
-#include "origin/drivers/serial/serial.h"
+#include "orixin/kernel/panic/panic.h"
+#include "orixin/kernel/panic/format.h"
+#include "orixin/kernel/panic/register_context.h"
+#include "orixin/drivers/serial/serial.h"
 
 /* Assembly routine that captures the processor's register context. */
-extern void register_capture(ORIGIN_REGISTER_CONTEXT *context);
+extern void register_capture(ORIXIN_REGISTER_CONTEXT *context);
 
 /**
  * Halt the processor permanently.
@@ -29,7 +29,7 @@ extern void register_capture(ORIGIN_REGISTER_CONTEXT *context);
  * Maskable interrupts are disabled before the processor enters
  * the halt loop. This function never returns.
  */
-static ORIGIN_NORETURN void panic_halt(void)
+static ORIXIN_NORETURN void panic_halt(void)
 {
     for (;;)
         __asm__ volatile ("cli; hlt");
@@ -46,7 +46,7 @@ static ORIGIN_NORETURN void panic_halt(void)
  *
  * @param message Description of the fatal error, or NULL if unavailable.
  */
-ORIGIN_NORETURN void panic(const char *message)
+ORIXIN_NORETURN void panic(const char *message)
 {
     /* Prevent maskable interrupts from interrupting panic reporting. */
     __asm__ volatile ("cli" ::: "memory");
@@ -54,7 +54,7 @@ ORIGIN_NORETURN void panic(const char *message)
     /* Print the panic banner. */
     serial_write("\n");
     serial_write("========================================\n");
-    serial_write("       ORIGIN OS - KERNEL PANIC\n");
+    serial_write("       ORIXIN OS - KERNEL PANIC\n");
     serial_write("========================================\n\n");
 
     /* Report the panic reason when one is available. */
@@ -74,9 +74,9 @@ ORIGIN_NORETURN void panic(const char *message)
     /*
      * Capture the processor context before performing the register
      * dump. The assembly implementation must match the structure
-     * layout defined by ORIGIN_REGISTER_CONTEXT.
+     * layout defined by ORIXIN_REGISTER_CONTEXT.
      */
-    ORIGIN_REGISTER_CONTEXT context;
+    ORIXIN_REGISTER_CONTEXT context;
     register_capture(&context);
 
     serial_write("Register snapshot:\n");

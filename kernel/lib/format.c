@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -18,7 +18,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "origin/lib/format.h"
+#include "orixin/lib/format.h"
 
 typedef struct
 {
@@ -76,7 +76,7 @@ static void put_number(sink_t *sink, uint64_t value, unsigned base,
         pad(sink, ' ', fill);
 }
 
-size_t origin_vsnprintf(char *buffer, size_t size,
+size_t orixin_vsnprintf(char *buffer, size_t size,
                         const char *format, va_list args)
 {
     sink_t sink = { buffer, size, 0 };
@@ -227,12 +227,12 @@ size_t origin_vsnprintf(char *buffer, size_t size,
     return sink.length;
 }
 
-size_t origin_snprintf(char *buffer, size_t size, const char *format, ...)
+size_t orixin_snprintf(char *buffer, size_t size, const char *format, ...)
 {
     va_list args;
 
     va_start(args, format);
-    size_t length = origin_vsnprintf(buffer, size, format, args);
+    size_t length = orixin_vsnprintf(buffer, size, format, args);
     va_end(args);
 
     return length;

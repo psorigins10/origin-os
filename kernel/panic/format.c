@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -15,8 +15,8 @@
 
 #include <stdint.h>
 
-#include "origin/kernel/panic/format.h"
-#include "origin/drivers/serial/serial.h"
+#include "orixin/kernel/panic/format.h"
+#include "orixin/drivers/serial/serial.h"
 
 /**
  * Write a label and a 64-bit value in hexadecimal to the serial port.

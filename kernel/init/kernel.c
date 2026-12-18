@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,24 +16,24 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "origin/boot/boot_info.h"
-#include "origin/mm/memory_map.h"
-#include "origin/video/framebuffer.h"
-#include "origin/printk/printk.h"
-#include "origin/console/console.h"
-#include "origin/video/color/framebuffer_color.h"
-#include "origin/drivers/serial/serial.h"
-#include "origin/arch/x86_64/gdt/gdt.h"
-#include "origin/arch/x86_64/idt/idt.h"
-#include "origin/drivers/pic/pic.h"
-#include "origin/drivers/timer/pit.h"
-#include "origin/drivers/input/ps2.h"
-#include "origin/drivers/input/keyboard.h"
-#include "origin/drivers/input/mouse.h"
-#include "origin/drivers/usb/xhci.h"
-#include "origin/tests/memory/memory_map_dump.h"
-#include "origin/log/log.h"
-#include "origin/shell/shell.h"
+#include "orixin/boot/boot_info.h"
+#include "orixin/mm/memory_map.h"
+#include "orixin/video/framebuffer.h"
+#include "orixin/printk/printk.h"
+#include "orixin/console/console.h"
+#include "orixin/video/color/framebuffer_color.h"
+#include "orixin/drivers/serial/serial.h"
+#include "orixin/arch/x86_64/gdt/gdt.h"
+#include "orixin/arch/x86_64/idt/idt.h"
+#include "orixin/drivers/pic/pic.h"
+#include "orixin/drivers/timer/pit.h"
+#include "orixin/drivers/input/ps2.h"
+#include "orixin/drivers/input/keyboard.h"
+#include "orixin/drivers/input/mouse.h"
+#include "orixin/drivers/usb/xhci.h"
+#include "orixin/tests/memory/memory_map_dump.h"
+#include "orixin/log/log.h"
+#include "orixin/shell/shell.h"
 
 /**
  * Halt the processor when early kernel initialization fails.
@@ -64,9 +64,9 @@ static _Noreturn void boot_error_early(const char *message)
 /* Report a boot failure once the console is up: screen and serial. */
 static _Noreturn void boot_error(const char *message)
 {
-    printk_color("BOOT ERROR: ", ORIGIN_COLOR_RED);
-    printk_color(message, ORIGIN_COLOR_RED);
-    printk_color("\n", ORIGIN_COLOR_RED);
+    printk_color("BOOT ERROR: ", ORIXIN_COLOR_RED);
+    printk_color(message, ORIXIN_COLOR_RED);
+    printk_color("\n", ORIXIN_COLOR_RED);
     serial_write("BOOT ERROR: ");
     serial_write(message);
     serial_write("\n");
@@ -88,7 +88,7 @@ static _Noreturn void boot_error(const char *message)
  * @param BootInfo Boot information describing the resources provided
  *                 by the bootloader.
  */
-void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
+void kernel_main(ORIXIN_BOOT_INFO *BootInfo)
 {
     /* Initialize serial output for early kernel diagnostics. */
     serial_init();
@@ -98,11 +98,11 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
         boot_error_early("BootInfo is NULL");
 
     /* Validate the boot information structure's identification magic. */
-    if (BootInfo->magic != ORIGIN_BOOT_MAGIC)
+    if (BootInfo->magic != ORIXIN_BOOT_MAGIC)
         boot_error_early("Invalid boot information magic");
 
     /* Ensure that the bootloader uses a supported protocol version. */
-    if (BootInfo->boot_protocol_major != ORIGIN_BOOT_PROTOCOL_MAJOR)
+    if (BootInfo->boot_protocol_major != ORIXIN_BOOT_PROTOCOL_MAJOR)
         boot_error_early("Unsupported boot protocol version");
 
     /*
@@ -112,10 +112,10 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
      */
     const bool boot_v02 =
         BootInfo->boot_protocol_minor >= 2 &&
-        BootInfo->struct_size >= ORIGIN_BOOT_INFO_SIZE_V0_2;
+        BootInfo->struct_size >= ORIXIN_BOOT_INFO_SIZE_V0_2;
 
     const bool debug_boot =
-        boot_v02 && BootInfo->boot_mode == ORIGIN_BOOT_MODE_DEBUG;
+        boot_v02 && BootInfo->boot_mode == ORIXIN_BOOT_MODE_DEBUG;
 
     /*
      * Bring up the framebuffer console before anything else so that
@@ -128,11 +128,11 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
     console_clear();
 
     console_headLine(
-        "Welcome to ORIGIN OS",
+        "Welcome to ORIXIN OS",
         40,
         40,
         3,
-        ORIGIN_COLOR_WHITE
+        ORIXIN_COLOR_WHITE
     );
 
     {
@@ -169,7 +169,7 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
                   BootInfo->firmware_vendor,
                   (unsigned)BootInfo->firmware_revision,
                   (unsigned)BootInfo->efi_revision,
-                  (BootInfo->flags & ORIGIN_BOOT_FLAG_SECURE_BOOT)
+                  (BootInfo->flags & ORIXIN_BOOT_FLAG_SECURE_BOOT)
                       ? "on" : "off");
 
         KLOG_INFO(BOOT, "kernel image 0x%lx, %lu KiB, entry 0x%lx",
@@ -177,19 +177,19 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
                   (unsigned long)(BootInfo->kernel_phys_size / 1024U),
                   (unsigned long)BootInfo->kernel_entry);
 
-        if (BootInfo->flags & ORIGIN_BOOT_FLAG_ACPI)
+        if (BootInfo->flags & ORIXIN_BOOT_FLAG_ACPI)
             KLOG_INFO(BOOT, "ACPI RSDP 0x%lx (%s)",
                       (unsigned long)BootInfo->acpi_rsdp,
-                      (BootInfo->flags & ORIGIN_BOOT_FLAG_ACPI_XSDT)
+                      (BootInfo->flags & ORIXIN_BOOT_FLAG_ACPI_XSDT)
                           ? "ACPI 2.0 or newer, XSDT" : "ACPI 1.0, RSDT");
         else
             KLOG_WARN(BOOT, "firmware did not provide an ACPI table");
 
-        if (BootInfo->flags & ORIGIN_BOOT_FLAG_SMBIOS)
+        if (BootInfo->flags & ORIXIN_BOOT_FLAG_SMBIOS)
             KLOG_INFO(BOOT, "SMBIOS entry point 0x%lx",
                       (unsigned long)BootInfo->smbios_entry);
 
-        if (BootInfo->flags & ORIGIN_BOOT_FLAG_RTC)
+        if (BootInfo->flags & ORIXIN_BOOT_FLAG_RTC)
             KLOG_INFO(BOOT, "RTC at boot: %u-%u-%u %u:%u:%u",
                       (unsigned)BootInfo->boot_time_year,
                       (unsigned)BootInfo->boot_time_month,
@@ -199,7 +199,7 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
                       (unsigned)BootInfo->boot_time_second);
 
         KLOG_INFO(BOOT, "entropy: %s",
-                  (BootInfo->flags & ORIGIN_BOOT_FLAG_RNG)
+                  (BootInfo->flags & ORIXIN_BOOT_FLAG_RNG)
                       ? "32 bytes from the firmware RNG"
                       : "not provided by the firmware");
 
@@ -234,9 +234,9 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
      * The memory manager exposes conventional RAM while keeping
      * firmware-owned and loader-owned regions reserved.
      */
-    ORIGIN_MEMORY_MAP_INFO memory_map_info = {0};
+    ORIXIN_MEMORY_MAP_INFO memory_map_info = {0};
 
-    if (!origin_memory_map_init(BootInfo, &memory_map_info))
+    if (!orixin_memory_map_init(BootInfo, &memory_map_info))
         boot_error("Invalid or unavailable memory map");
 
     KLOG_INFO(MM, "memory map initialized: %lu descriptors, "
@@ -246,7 +246,7 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
               (unsigned long)(memory_map_info.conventional_bytes >> 20));
 
     /* Record the imported memory map (view: "log show memory"). */
-    origin_test_dump_memory_map(BootInfo);
+    orixin_test_dump_memory_map(BootInfo);
 
     /*
      * Hardware interrupts.
@@ -281,15 +281,15 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
             (unsigned)usb_mouse_count());
 
     /* Report the kernel initialization status. */
-    printk("\nORIGIN OS\n");
-    printk_color("Status: ", ORIGIN_COLOR_GREEN);
+    printk("\nORIXIN OS\n");
+    printk_color("Status: ", ORIXIN_COLOR_GREEN);
     printk("READY\n");
     printk("Kernel initialized successfully.\n");
-    printk_color("System ready.\n", ORIGIN_COLOR_GREEN);
+    printk_color("System ready.\n", ORIXIN_COLOR_GREEN);
     printk_color("Type 'help' for commands or 'log list' to inspect "
-                 "kernel logs.\n\n", ORIGIN_COLOR_GRAY);
+                 "kernel logs.\n\n", ORIXIN_COLOR_GRAY);
 
-    KLOG_INFO(BOOT, "ORIGIN OS: READY to launch");
+    KLOG_INFO(BOOT, "ORIXIN OS: READY to launch");
 
     if (debug_boot)
     {
@@ -299,10 +299,10 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
          * logged. The terminal below is the developer console.
          */
         printk_color("DEBUG MODE: developer terminal, verbose kernel log.\n",
-                     ORIGIN_COLOR_YELLOW);
-        origin_log_show(ORIGIN_LOG_ALL, ORIGIN_LOG_SINK_BOTH,
-                        ORIGIN_LOG_TRACE, 0);
-        origin_log_watch(ORIGIN_LOG_ALL, ORIGIN_LOG_SINK_BOTH);
+                     ORIXIN_COLOR_YELLOW);
+        orixin_log_show(ORIXIN_LOG_ALL, ORIXIN_LOG_SINK_BOTH,
+                        ORIXIN_LOG_TRACE, 0);
+        orixin_log_watch(ORIXIN_LOG_ALL, ORIXIN_LOG_SINK_BOTH);
         printk("\n");
     }
     else if (boot_v02)
@@ -311,8 +311,8 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
          * Normal boot is meant to start the graphical shell. It does not
          * exist yet, so the developer terminal is used until it does.
          */
-        printk_color("The ORIGIN OS desktop is not installed yet; "
-                     "starting the terminal.\n", ORIGIN_COLOR_GRAY);
+        printk_color("The ORIXIN OS desktop is not installed yet; "
+                     "starting the terminal.\n", ORIXIN_COLOR_GRAY);
     }
 
     /* Start the command line and paint everything before interrupts. */
@@ -343,7 +343,7 @@ void kernel_main(ORIGIN_BOOT_INFO *BootInfo)
          * logs, run the shell on typed characters, then apply scrolling
          * and repaint the console.
          */
-        origin_log_flush();
+        orixin_log_flush();
         shell_service();
         console_service();
     }

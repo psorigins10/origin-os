@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,9 +16,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "origin/console/console.h"
-#include "origin/video/framebuffer.h"
-#include "origin/video/color/framebuffer_color.h"
+#include "orixin/console/console.h"
+#include "orixin/video/framebuffer.h"
+#include "orixin/video/color/framebuffer_color.h"
 
 /*
  * The console stores text as cells rather than treating the framebuffer
@@ -78,7 +78,7 @@ static struct
     uint32_t x;
     uint32_t y;
     uint32_t scale;
-    origin_color_t color;
+    orixin_color_t color;
 } heading;
 
 /*
@@ -126,7 +126,7 @@ static void clear_line(uint32_t line)
     for (uint32_t column = 0; column < CONSOLE_MAX_COLUMNS; ++column)
     {
         cells[column].character = 0;
-        cells[column].color = (uint8_t)ORIGIN_COLOR_WHITE;
+        cells[column].color = (uint8_t)ORIXIN_COLOR_WHITE;
     }
 }
 
@@ -154,8 +154,8 @@ static void draw_cell(uint32_t row, uint32_t column,
         cell->character,
         column * CONSOLE_CELL_WIDTH,
         row * CONSOLE_CELL_HEIGHT,
-        framebuffer_color_value((origin_color_t)cell->color),
-        framebuffer_color_value(ORIGIN_COLOR_BLACK)
+        framebuffer_color_value((orixin_color_t)cell->color),
+        framebuffer_color_value(ORIXIN_COLOR_BLACK)
     );
 }
 
@@ -227,7 +227,7 @@ static void redraw_screen(void)
     uint32_t oldest = oldest_line();
     const console_cell_t blank = {
         .character = ' ',
-        .color = (uint8_t)ORIGIN_COLOR_WHITE
+        .color = (uint8_t)ORIXIN_COLOR_WHITE
     };
 
     for (uint32_t row = 0; row < console_rows; ++row)
@@ -283,7 +283,7 @@ static void new_line(void)
 }
 
 /* Stores one cell on the cursor line and paints it when it is visible. */
-static void write_cell(uint32_t column, char character, origin_color_t color)
+static void write_cell(uint32_t column, char character, orixin_color_t color)
 {
     if (column >= console_columns)
         return;
@@ -306,7 +306,7 @@ static void write_cell(uint32_t column, char character, origin_color_t color)
     }
 }
 
-static void put_cell(char character, origin_color_t color)
+static void put_cell(char character, orixin_color_t color)
 {
     if (cursor_x >= console_columns)
         return;
@@ -324,10 +324,10 @@ static void backspace(void)
         return;
 
     --cursor_x;
-    write_cell(cursor_x, ' ', ORIGIN_COLOR_WHITE);
+    write_cell(cursor_x, ' ', ORIXIN_COLOR_WHITE);
 }
 
-void console_init(ORIGIN_BOOT_INFO *boot_info)
+void console_init(ORIXIN_BOOT_INFO *boot_info)
 {
     uint64_t flags = interrupts_save();
 
@@ -369,7 +369,7 @@ void console_init(ORIGIN_BOOT_INFO *boot_info)
     interrupts_restore(flags);
 }
 
-void console_writeLine(const char *string, origin_color_t color)
+void console_writeLine(const char *string, orixin_color_t color)
 {
     if (string == 0 || console_columns == 0 || console_rows == 0)
         return;
@@ -412,7 +412,7 @@ void console_writeLine(const char *string, origin_color_t color)
 }
 
 void console_headLine(const char *string, uint32_t x, uint32_t y,
-                      uint32_t scale, origin_color_t color)
+                      uint32_t scale, orixin_color_t color)
 {
     if (string == 0 || scale == 0 || console_rows == 0 ||
         scale > UINT32_MAX / 8U)
@@ -453,7 +453,7 @@ void console_clear(void)
 {
     uint64_t flags = interrupts_save();
 
-    framebuffer_clear(framebuffer_color_value(ORIGIN_COLOR_BLACK));
+    framebuffer_clear(framebuffer_color_value(ORIXIN_COLOR_BLACK));
 
     cursor_x = 0;
     cursor_line = 0;
@@ -472,7 +472,7 @@ void console_clear(void)
         for (uint32_t column = 0; column < CONSOLE_MAX_COLUMNS; ++column)
         {
             shown[row][column].character = ' ';
-            shown[row][column].color = (uint8_t)ORIGIN_COLOR_WHITE;
+            shown[row][column].color = (uint8_t)ORIXIN_COLOR_WHITE;
         }
     }
 
