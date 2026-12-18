@@ -1,6 +1,6 @@
-# ORIGIN Boot
+# ORIXIN Boot
 
-The ORIGIN bootloader is a UEFI application responsible for preparing the
+The ORIXIN bootloader is a UEFI application responsible for preparing the
 system for kernel execution.
 
 ## Structure
@@ -34,7 +34,7 @@ build/artifacts/bootloader/BOOTX64.EFI
 
 ## Run
 
-Build the bootable ESP and run ORIGIN with QEMU and OVMF:
+Build the bootable ESP and run ORIXIN with QEMU and OVMF:
 
 ```bash
 cmake --build build --target run
@@ -76,7 +76,7 @@ The bootloader currently:
 
 - Initializes access to the UEFI System Table and Boot Services.
 - Provides UEFI console output.
-- Shows the boot menu: Boot ORIGIN OS, Boot ORIGIN OS in debug mode,
+- Shows the boot menu: Boot ORIXIN OS, Boot ORIXIN OS in debug mode,
   Restart, Shutdown, Firmware Setup and other discovered boot options.
 - Locates the filesystem through the UEFI Simple File System Protocol.
 - Opens and reads `\boot\kernel.elf`.
@@ -86,14 +86,14 @@ The bootloader currently:
 - Obtains framebuffer information.
 - Obtains the UEFI memory map.
 - Collects ACPI, SMBIOS, firmware, Secure Boot, RTC and entropy information.
-- Constructs the `ORIGIN_BOOT_INFO` structure.
+- Constructs the `ORIXIN_BOOT_INFO` structure.
 - Obtains the final memory map required for `ExitBootServices()`.
 - Terminates UEFI Boot Services.
-- Transfers control to the ORIGIN kernel.
+- Transfers control to the ORIXIN kernel.
 
 ## Kernel Handoff
 
-The bootloader passes an `ORIGIN_BOOT_INFO *` pointer to the kernel entry
+The bootloader passes an `ORIXIN_BOOT_INFO *` pointer to the kernel entry
 point.
 
 The boot information (protocol 0.2) contains:

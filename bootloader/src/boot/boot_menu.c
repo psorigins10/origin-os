@@ -1,8 +1,8 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
  * Author:     LLM (AI Generated)
  *
@@ -23,12 +23,12 @@
 #include <boot/boot_action.h>
 #include <boot/boot_discovery.h>
 #include <graphics/graphics.h>
-#include <origin/boot/boot_info.h>
+#include <orixin/boot/boot_info.h>
 #include <boot/boot_tunables&types.h>
 
 /* Boot mode picked in the menu, read through BootMenuGetBootMode(). */
 
-static UINT32 gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+static UINT32 gBootMode = ORIXIN_BOOT_MODE_NORMAL;
 
 UINT32 BootMenuGetBootMode(void)
 {
@@ -156,11 +156,11 @@ static INT32 UiApproach(INT32 Cur, INT32 Target, UINT32 DtUs, UINT32 TauUs)
 /* Clock                                                               */
 /* ------------------------------------------------------------------ */
 
-#ifdef ORIGIN_UI_HOST_TEST
+#ifdef ORIXIN_UI_HOST_TEST
 extern UINT64 UiHostNowUs(void);
 #endif
 
-#ifndef ORIGIN_UI_HOST_TEST
+#ifndef ORIXIN_UI_HOST_TEST
 static UINT64 UiReadTsc(void)
 {
     UINT32 Lo;
@@ -179,7 +179,7 @@ static UINT64 UiReadTsc(void)
  */
 static void UiClockInit(UI_STATE *U)
 {
-#ifdef ORIGIN_UI_HOST_TEST
+#ifdef ORIXIN_UI_HOST_TEST
     U->ClockOk = TRUE;
     U->TscPerUs = 1;
     U->TscBase = 0;
@@ -210,7 +210,7 @@ static void UiClockInit(UI_STATE *U)
 
 static UINT64 UiClockRead(UI_STATE *U)
 {
-#ifdef ORIGIN_UI_HOST_TEST
+#ifdef ORIXIN_UI_HOST_TEST
     (void)U;
     return UiHostNowUs();
 #else
@@ -519,9 +519,9 @@ static BOOLEAN UiIntroActive(const UI_STATE *U)
 static const CHAR16 *UiEntryDescription(BOOT_MENU_ENTRY *Entry)
 {
     switch (Entry->Type) {
-        case BOOT_ENTRY_ORIGIN:
-            return L"Start the ORIGIN OS desktop";
-        case BOOT_ENTRY_ORIGIN_DEBUG:
+        case BOOT_ENTRY_ORIXIN:
+            return L"Start the ORIXIN OS desktop";
+        case BOOT_ENTRY_ORIXIN_DEBUG:
             return L"Developer terminal with verbose logging";
         case BOOT_ENTRY_REBOOT:
             return L"Restart this computer";
@@ -559,27 +559,27 @@ static void UiDrawWordmark(UI_STATE *U)
     UINT32 A1 = UiIntro(U, 0, 480);
     UINT32 Y1 = L->WordY + (255 - A1) * 8 * S / 255;
 
-    const CHAR16 *Origin = L"ORIGIN";
+    const CHAR16 *Orixin = L"ORIXIN";
     const CHAR16 *Os = L"BOOT";
 
     UINT32 Px = L->WordPx;
     UINT32 Tr = L->WordTrack;
 
-    UINT32 WOrigin = UiTextWidth(UI_FONT_DISPLAY, Origin, Px, Tr);
+    UINT32 WOrixin = UiTextWidth(UI_FONT_DISPLAY, Orixin, Px, Tr);
     UINT32 WOs = UiTextWidth(UI_FONT_DISPLAY, Os, Px, Tr);
     UINT32 Space = Px * 38 / 100 + Tr;
-    UINT32 Total = WOrigin + Space + WOs;
+    UINT32 Total = WOrixin + Space + WOs;
 
     UINT32 X = L->CenterX > Total / 2 ? L->CenterX - Total / 2 : 0;
     UINT32 Mid = Y1 + UiFontCap(UI_FONT_DISPLAY, Px) / 2;
 
     UiText(
-        U, X, Y1, Origin, UI_FONT_DISPLAY, Px, Tr,
+        U, X, Y1, Orixin, UI_FONT_DISPLAY, Px, Tr,
         UiFg(U, COL_TEXT, A1, Mid), L->W
     );
 
     UiText(
-        U, X + WOrigin + Space, Y1, Os, UI_FONT_DISPLAY, Px, Tr,
+        U, X + WOrixin + Space, Y1, Os, UI_FONT_DISPLAY, Px, Tr,
         UiFg(U, COL_ACCENT, A1, Mid), L->W
     );
 
@@ -588,7 +588,7 @@ static void UiDrawWordmark(UI_STATE *U)
     UINT32 A2 = UiIntro(U, 140, 480);
     UINT32 Y2 = L->SubY + (255 - A2) * 5 * S / 255;
 
-    const CHAR16 *Sub = L"Singularity is the point of ORIGIN";
+    const CHAR16 *Sub = L"Singularity is the point of ORIXIN";
     UINT32 SubPx = L->SmallPx;
     UINT32 Track = (SubPx * 5 + 50) / 100;
     UINT32 SubW = UiTextWidth(UI_FONT_TEXT, Sub, SubPx, Track);
@@ -899,7 +899,7 @@ static void UiDrawCountdown(UI_STATE *U)
     Num[Len++] = L's';
     Num[Len] = L'\0';
 
-    const CHAR16 *Head = L"Booting ORIGIN OS in ";
+    const CHAR16 *Head = L"Booting ORIXIN OS in ";
     const CHAR16 *Tail = L"  \u00b7  Press any key to stop";
 
     UINT32 HeadW = UiTextAdvance(UI_FONT_TEXT, Head, Px, 0);
@@ -1246,16 +1246,16 @@ static BOOLEAN UiActivate(
 
     switch (Entry->Type) {
 
-        case BOOT_ENTRY_ORIGIN:
+        case BOOT_ENTRY_ORIXIN:
 
-            gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+            gBootMode = ORIXIN_BOOT_MODE_NORMAL;
             UiOutro(U, Menu);
 
             return TRUE;
 
-        case BOOT_ENTRY_ORIGIN_DEBUG:
+        case BOOT_ENTRY_ORIXIN_DEBUG:
 
-            gBootMode = ORIGIN_BOOT_MODE_DEBUG;
+            gBootMode = ORIXIN_BOOT_MODE_DEBUG;
             UiOutro(U, Menu);
 
             return TRUE;
@@ -1373,7 +1373,7 @@ EFI_STATUS BootMenuRun(
     Menu.Count = 0;
     Menu.Selected = 0;
 
-    gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+    gBootMode = ORIXIN_BOOT_MODE_NORMAL;
     gCooldownLeft = 0;
     gFootDirty = FALSE;
 
@@ -1382,9 +1382,9 @@ EFI_STATUS BootMenuRun(
      * when many EFI applications are discovered afterwards.
      */
 
-    AddMenuEntry(&Menu, L"Boot ORIGIN OS", BOOT_ENTRY_ORIGIN);
-    AddMenuEntry(&Menu, L"Boot ORIGIN OS (debug mode)",
-                 BOOT_ENTRY_ORIGIN_DEBUG);
+    AddMenuEntry(&Menu, L"Boot ORIXIN OS", BOOT_ENTRY_ORIXIN);
+    AddMenuEntry(&Menu, L"Boot ORIXIN OS (debug mode)",
+                 BOOT_ENTRY_ORIXIN_DEBUG);
     AddMenuEntry(&Menu, L"Restart", BOOT_ENTRY_REBOOT);
     AddMenuEntry(&Menu, L"Shutdown", BOOT_ENTRY_SHUTDOWN);
     AddMenuEntry(&Menu, L"Firmware setup", BOOT_ENTRY_FIRMWARE_SETTINGS);    
@@ -1431,7 +1431,7 @@ EFI_STATUS BootMenuRun(
 
     /*
      * Auto-boot cooldown. Starts together with the menu and boots
-     * ORIGIN_BOOT_MODE_NORMAL when it runs out. Any key press cancels
+     * ORIXIN_BOOT_MODE_NORMAL when it runs out. Any key press cancels
      * it for good. BOOT_MENU_COOLDOWN is in seconds; 0 disables it.
      */
 
@@ -1555,7 +1555,7 @@ EFI_STATUS BootMenuRun(
 
         if (CooldownActive && Ui.NowUs >= CooldownEndUs) {
 
-            gBootMode = ORIGIN_BOOT_MODE_NORMAL;
+            gBootMode = ORIXIN_BOOT_MODE_NORMAL;
             UiOutro(&Ui, &Menu);
 
             UiTimerStop(&Ui);

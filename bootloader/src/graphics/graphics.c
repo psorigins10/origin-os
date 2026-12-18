@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -55,7 +55,7 @@ EFI_STATUS GraphicsInitialize(
         return Status;
     }
 
-#if ORIGIN_BOOT_DEBUG
+#if ORIXIN_BOOT_DEBUG
 
     for (UINT32 Mode = 0; Mode < (*Gop)->Mode->MaxMode; Mode++) {
         EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info = NULL;
@@ -369,7 +369,7 @@ static const FONT_GLYPH Font[] = {
     {L'#', {0x14, 0x7F, 0x14, 0x7F, 0x14}},
 
     /*
-     * Lowercase glyphs used by the ORIGIN boot wordmark.
+     * Lowercase glyphs used by the ORIXIN boot wordmark.
      */
     {L'b', {0x7F, 0x48, 0x44, 0x44, 0x38}},
     {L'o', {0x38, 0x44, 0x44, 0x44, 0x38}},

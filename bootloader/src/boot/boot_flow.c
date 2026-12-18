@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -23,23 +23,23 @@
 #include <console/console.h>
 #include <memory/memory_map.h>
 #include <memory/memory_map_dump.h>
-#include <origin/boot/boot_info.h>
+#include <orixin/boot/boot_info.h>
 #include <uefi/efi_memory.h>
 #include <uefi/protocols/efi_graphics_output.h>
 
 /*
- * Enable additional boot diagnostics when ORIGIN_BOOT_DEBUG
+ * Enable additional boot diagnostics when ORIXIN_BOOT_DEBUG
  * is defined as a non-zero value by the build configuration.
  */
-#ifndef ORIGIN_BOOT_DEBUG
-#define ORIGIN_BOOT_DEBUG 0
+#ifndef ORIXIN_BOOT_DEBUG
+#define ORIXIN_BOOT_DEBUG 0
 #endif
 
 /*
  * Print a diagnostic string only when boot debugging is enabled.
  */
 #define DEBUG_PRINT(Text, Table) do { \
-    if (ORIGIN_BOOT_DEBUG) Print((CHAR16 *)(Text), (Table)); \
+    if (ORIXIN_BOOT_DEBUG) Print((CHAR16 *)(Text), (Table)); \
 } while (0)
 
 /*
@@ -48,7 +48,7 @@
  * the boot flow without adding output to normal boot operation.
  */
 #define DEBUG_STATUS(Value, Table) do { \
-    if (ORIGIN_BOOT_DEBUG) { \
+    if (ORIXIN_BOOT_DEBUG) { \
         Print(L"Status: ", (Table)); \
         PrintHex64((UINT64)(Value), (Table)); \
         Print(L"\r\n", (Table)); \
@@ -74,10 +74,10 @@ static void HaltCpu(void)
  * Kernel entry-point calling convention.
  *
  * The kernel is entered using the System V AMD64 ABI, with a pointer
- * to ORIGIN_BOOT_INFO passed as its first argument.
+ * to ORIXIN_BOOT_INFO passed as its first argument.
  */
 typedef void (__attribute__((sysv_abi)) *KERNEL_ENTRY)(
-    ORIGIN_BOOT_INFO *
+    ORIXIN_BOOT_INFO *
 );
 
 /**
@@ -115,7 +115,7 @@ EFI_STATUS BootFlowRun(
     EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop = NULL;
 
     DEBUG_PRINT(
-        L"Welcome To ORIGIN Boot\r\n",
+        L"Welcome To ORIXIN Boot\r\n",
         SystemTable
     );
 
@@ -139,7 +139,7 @@ EFI_STATUS BootFlowRun(
         return Status;
     }
 
-#if ORIGIN_BOOT_DEBUG
+#if ORIXIN_BOOT_DEBUG
     /*
      * Capture an early memory-map snapshot for diagnostics.
      *
@@ -222,7 +222,7 @@ EFI_STATUS BootFlowRun(
     BootParams.KernelPhysSize = KernelPhysSize;
     BootParams.KernelEntry = KernelEntryPoint;
 
-    ORIGIN_BOOT_INFO *BootInfo = NULL;
+    ORIXIN_BOOT_INFO *BootInfo = NULL;
 
     Status = BootInfoCreate(
         SystemTable,

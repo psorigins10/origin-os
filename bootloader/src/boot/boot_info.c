@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -52,12 +52,12 @@ static EFI_GUID RngProtocolGuid = {
  * Minimal view of EFI_RNG_PROTOCOL. Only GetRNG is used; GetInfo is
  * kept so the member order matches the protocol.
  */
-typedef struct _ORIGIN_EFI_RNG ORIGIN_EFI_RNG;
+typedef struct _ORIXIN_EFI_RNG ORIXIN_EFI_RNG;
 
-struct _ORIGIN_EFI_RNG {
+struct _ORIXIN_EFI_RNG {
     VOID *GetInfo;
     EFI_STATUS (EFIAPI *GetRNG)(
-        ORIGIN_EFI_RNG *This,
+        ORIXIN_EFI_RNG *This,
         EFI_GUID *Algorithm,
         UINTN ValueLength,
         UINT8 *Value
@@ -172,7 +172,7 @@ static BOOLEAN ReadSecureBoot(EFI_SYSTEM_TABLE *SystemTable)
  */
 static BOOLEAN ReadRng(EFI_SYSTEM_TABLE *SystemTable, UINT8 *Seed)
 {
-    ORIGIN_EFI_RNG *Rng = NULL;
+    ORIXIN_EFI_RNG *Rng = NULL;
 
     EFI_STATUS Status = SystemTable->BootServices->LocateProtocol(
         &RngProtocolGuid,
@@ -184,10 +184,10 @@ static BOOLEAN ReadRng(EFI_SYSTEM_TABLE *SystemTable, UINT8 *Seed)
         return FALSE;
     }
 
-    Status = Rng->GetRNG(Rng, NULL, ORIGIN_BOOT_RNG_SEED_SIZE, Seed);
+    Status = Rng->GetRNG(Rng, NULL, ORIXIN_BOOT_RNG_SEED_SIZE, Seed);
 
     if (Status != EFI_SUCCESS) {
-        ClearBytes(Seed, ORIGIN_BOOT_RNG_SEED_SIZE);
+        ClearBytes(Seed, ORIXIN_BOOT_RNG_SEED_SIZE);
         return FALSE;
     }
 
@@ -205,7 +205,7 @@ EFI_STATUS BootInfoCreate(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop,
     const BOOT_INFO_PARAMS *Params,
-    ORIGIN_BOOT_INFO **BootInfo
+    ORIXIN_BOOT_INFO **BootInfo
 )
 {
     if (SystemTable == NULL ||
@@ -218,11 +218,11 @@ EFI_STATUS BootInfoCreate(
 
     *BootInfo = NULL;
 
-    ORIGIN_BOOT_INFO *Info = NULL;
+    ORIXIN_BOOT_INFO *Info = NULL;
 
     EFI_STATUS Status = SystemTable->BootServices->AllocatePool(
         EfiLoaderData,
-        sizeof(ORIGIN_BOOT_INFO),
+        sizeof(ORIXIN_BOOT_INFO),
         (VOID **)&Info
     );
 
@@ -231,29 +231,29 @@ EFI_STATUS BootInfoCreate(
     }
 
     /* Zero everything first so padding and unset fields are defined. */
-    ClearBytes(Info, sizeof(ORIGIN_BOOT_INFO));
+    ClearBytes(Info, sizeof(ORIXIN_BOOT_INFO));
 
     /* Protocol and bootloader identity. */
-    Info->magic = ORIGIN_BOOT_MAGIC;
+    Info->magic = ORIXIN_BOOT_MAGIC;
 
-    Info->boot_protocol_major = ORIGIN_BOOT_PROTOCOL_MAJOR;
-    Info->boot_protocol_minor = ORIGIN_BOOT_PROTOCOL_MINOR;
+    Info->boot_protocol_major = ORIXIN_BOOT_PROTOCOL_MAJOR;
+    Info->boot_protocol_minor = ORIXIN_BOOT_PROTOCOL_MINOR;
 
-    Info->bootloader_major = ORIGIN_BOOTLOADER_MAJOR;
-    Info->bootloader_minor = ORIGIN_BOOTLOADER_MINOR;
+    Info->bootloader_major = ORIXIN_BOOTLOADER_MAJOR;
+    Info->bootloader_minor = ORIXIN_BOOTLOADER_MINOR;
 
-    Info->struct_size = (uint32_t)sizeof(ORIGIN_BOOT_INFO);
-    Info->flags = ORIGIN_BOOT_FLAG_UEFI;
+    Info->struct_size = (uint32_t)sizeof(ORIXIN_BOOT_INFO);
+    Info->flags = ORIXIN_BOOT_FLAG_UEFI;
 
-    CopyText(Info->bootloader_name, ORIGIN_BOOT_NAME_SIZE, "ORIGIN BOOT");
+    CopyText(Info->bootloader_name, ORIXIN_BOOT_NAME_SIZE, "ORIXIN BOOT");
 
     /* Boot mode chosen in the menu. */
-    Info->boot_mode = Params->BootMode == ORIGIN_BOOT_MODE_DEBUG
-        ? ORIGIN_BOOT_MODE_DEBUG
-        : ORIGIN_BOOT_MODE_NORMAL;
+    Info->boot_mode = Params->BootMode == ORIXIN_BOOT_MODE_DEBUG
+        ? ORIXIN_BOOT_MODE_DEBUG
+        : ORIXIN_BOOT_MODE_NORMAL;
 
-    if (Info->boot_mode == ORIGIN_BOOT_MODE_DEBUG) {
-        Info->flags |= ORIGIN_BOOT_FLAG_DEBUG;
+    if (Info->boot_mode == ORIXIN_BOOT_MODE_DEBUG) {
+        Info->flags |= ORIXIN_BOOT_FLAG_DEBUG;
     }
 
     /*
@@ -264,11 +264,11 @@ EFI_STATUS BootInfoCreate(
         static const char NormalLine[] = "boot=normal";
         static const char DebugLine[]  = "boot=debug";
 
-        const char *Line = Info->boot_mode == ORIGIN_BOOT_MODE_DEBUG
+        const char *Line = Info->boot_mode == ORIXIN_BOOT_MODE_DEBUG
             ? DebugLine
             : NormalLine;
 
-        UINTN Size = Info->boot_mode == ORIGIN_BOOT_MODE_DEBUG
+        UINTN Size = Info->boot_mode == ORIXIN_BOOT_MODE_DEBUG
             ? sizeof(DebugLine)
             : sizeof(NormalLine);
 
@@ -311,7 +311,7 @@ EFI_STATUS BootInfoCreate(
         }
 
         if (Mode->PixelFormat != 3 && Info->fb_base != 0) {
-            Info->flags |= ORIGIN_BOOT_FLAG_FRAMEBUFFER;
+            Info->flags |= ORIXIN_BOOT_FLAG_FRAMEBUFFER;
         }
     }
 
@@ -326,11 +326,11 @@ EFI_STATUS BootInfoCreate(
 
         if (Rsdp != NULL) {
             Info->acpi_rsdp = (uint64_t)(UINTN)Rsdp;
-            Info->flags |= ORIGIN_BOOT_FLAG_ACPI;
+            Info->flags |= ORIXIN_BOOT_FLAG_ACPI;
 
             /* RSDP revision (offset 15) is 2 or more when an XSDT exists. */
             if (Modern && ((UINT8 *)Rsdp)[15] >= 2) {
-                Info->flags |= ORIGIN_BOOT_FLAG_ACPI_XSDT;
+                Info->flags |= ORIXIN_BOOT_FLAG_ACPI_XSDT;
             }
         }
     }
@@ -345,7 +345,7 @@ EFI_STATUS BootInfoCreate(
 
         if (Smbios != NULL) {
             Info->smbios_entry = (uint64_t)(UINTN)Smbios;
-            Info->flags |= ORIGIN_BOOT_FLAG_SMBIOS;
+            Info->flags |= ORIXIN_BOOT_FLAG_SMBIOS;
         }
     }
 
@@ -356,7 +356,7 @@ EFI_STATUS BootInfoCreate(
     Info->efi_config_table_count = (uint64_t)SystemTable->NumberOfTableEntries;
 
     if (SystemTable->RuntimeServices != NULL) {
-        Info->flags |= ORIGIN_BOOT_FLAG_RUNTIME;
+        Info->flags |= ORIXIN_BOOT_FLAG_RUNTIME;
     }
 
     Info->efi_revision = SystemTable->Hdr.Revision;
@@ -364,12 +364,12 @@ EFI_STATUS BootInfoCreate(
 
     CopyAscii(
         Info->firmware_vendor,
-        ORIGIN_BOOT_VENDOR_SIZE,
+        ORIXIN_BOOT_VENDOR_SIZE,
         SystemTable->FirmwareVendor
     );
 
     if (ReadSecureBoot(SystemTable)) {
-        Info->flags |= ORIGIN_BOOT_FLAG_SECURE_BOOT;
+        Info->flags |= ORIXIN_BOOT_FLAG_SECURE_BOOT;
     }
 
     /* Wall-clock time. */
@@ -389,13 +389,13 @@ EFI_STATUS BootInfoCreate(
             Info->boot_time_hour = Time.Hour;
             Info->boot_time_minute = Time.Minute;
             Info->boot_time_second = Time.Second;
-            Info->flags |= ORIGIN_BOOT_FLAG_RTC;
+            Info->flags |= ORIXIN_BOOT_FLAG_RTC;
         }
     }
 
     /* Entropy. */
     if (ReadRng(SystemTable, Info->rng_seed)) {
-        Info->flags |= ORIGIN_BOOT_FLAG_RNG;
+        Info->flags |= ORIXIN_BOOT_FLAG_RNG;
     }
 
     /* Kernel image placement. */

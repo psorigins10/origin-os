@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate include/boot/ui/ui_font_data.h for the ORIGIN boot menu.
+Generate include/boot/ui/ui_font_data.h for the ORIXIN boot menu.
 
 The boot menu draws text from signed distance fields (SDF).  One small
 8-bit field per glyph can be drawn sharply at any pixel size, so the

@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -25,13 +25,13 @@
  * Identifies the action or application represented by a boot menu entry.
  */
 typedef enum {
-    BOOT_ENTRY_ORIGIN,
+    BOOT_ENTRY_ORIXIN,
     BOOT_ENTRY_EFI_APPLICATION,
     BOOT_ENTRY_FIRMWARE,
     BOOT_ENTRY_REBOOT,
     BOOT_ENTRY_SHUTDOWN,
     BOOT_ENTRY_FIRMWARE_SETTINGS,
-    BOOT_ENTRY_ORIGIN_DEBUG
+    BOOT_ENTRY_ORIXIN_DEBUG
 } BOOT_ENTRY_TYPE;
 
 /*
@@ -70,7 +70,7 @@ typedef struct {
 } BOOT_MENU;
 
 /*
- * Initialize and execute the ORIGIN OS boot menu.
+ * Initialize and execute the ORIXIN OS boot menu.
  *
  * ImageHandle identifies the currently executing UEFI image.
  * SystemTable provides access to UEFI firmware services.
@@ -87,10 +87,10 @@ EFI_STATUS BootMenuRun(
  *
  * The value is meaningful after BootMenuRun() returned EFI_SUCCESS:
  *
- *   0 = ORIGIN_BOOT_MODE_NORMAL  "Boot ORIGIN OS"
- *   1 = ORIGIN_BOOT_MODE_DEBUG   "Boot ORIGIN OS - Debug Mode"
+ *   0 = ORIXIN_BOOT_MODE_NORMAL  "Boot ORIXIN OS"
+ *   1 = ORIXIN_BOOT_MODE_DEBUG   "Boot ORIXIN OS - Debug Mode"
  *
- * It matches the ORIGIN_BOOT_MODE_* values of the kernel boot protocol.
+ * It matches the ORIXIN_BOOT_MODE_* values of the kernel boot protocol.
  */
 UINT32 BootMenuGetBootMode(void);
 

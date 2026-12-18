@@ -1,11 +1,11 @@
 /*
-* ORIGIN OS
+* ORIXIN OS
 * x86-64 Operating System
 *
-* Copyright (c) 2026 ORIGIN OS Contributors
+* Copyright (c) 2026 ORIXIN OS Contributors
 *
-* Author:     Parav Sharma (PSOrigins)
-* Contact:    psorigins10@gmail.com
+* Author:     Parav Sharma (PSOrixins)
+* Contact:    psorixins@gmail.com
 *
 * Licensed under the Apache License, Version 2.0.
 * See the LICENSE file in the project root for details.
@@ -44,7 +44,7 @@
  */
 #define BOOT_MENU_HOTKEY_ENABLED      false
 /*
- * Seconds the boot menu waits before booting ORIGIN_BOOT_MODE_NORMAL
+ * Seconds the boot menu waits before booting ORIXIN_BOOT_MODE_NORMAL
  * on its own. Counted from the moment the menu starts. Any key press
  * cancels it. Set to 0 to disable the auto-boot.
  */
@@ -57,7 +57,7 @@
 /* Tunables                                                            */
 /* ------------------------------------------------------------------ */
 
-#define UI_VERSION_TEXT    L"ORIGIN BOOT 0.2"
+#define UI_VERSION_TEXT    L"ORIXIN BOOT 0.2"
 
 #define UI_FRAME_US        16667     /* frame period (60 Hz)              */
 #define UI_FRAME_MAX_US    50000     /* longest step one frame may take   */

@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -30,7 +30,7 @@
 /*
  * Basic UEFI-compatible primitive types.
  *
- * These definitions target the ORIGIN OS x86-64 UEFI environment.
+ * These definitions target the ORIXIN OS x86-64 UEFI environment.
  */
 typedef void                VOID;
 
@@ -47,7 +47,7 @@ typedef signed int          INT32;
 /*
  * Native-width unsigned integer.
  *
- * ORIGIN currently targets x86-64 UEFI, where UINTN is 64 bits.
+ * ORIXIN currently targets x86-64 UEFI, where UINTN is 64 bits.
  */
 typedef unsigned long long UINTN;
 
@@ -77,7 +77,7 @@ typedef UINTN EFI_TPL;
 /*
  * UEFI status codes.
  *
- * EFI_STATUS is 64 bits in the current x86-64 ORIGIN OS target.
+ * EFI_STATUS is 64 bits in the current x86-64 ORIXIN OS target.
  * Error values use the high bit to distinguish failure statuses.
  */
 typedef unsigned long long EFI_STATUS;

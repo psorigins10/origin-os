@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,7 +16,7 @@
 #ifndef BOOT_INFO_MODULE_H
 #define BOOT_INFO_MODULE_H
 
-#include <origin/boot/boot_info.h>
+#include <orixin/boot/boot_info.h>
 #include <uefi/efi_system_table.h>
 #include <uefi/protocols/efi_graphics_output.h>
 
@@ -24,7 +24,7 @@
  * Values the boot flow already knows when it builds the boot
  * information and that cannot be discovered from the firmware.
  *
- * BootMode is ORIGIN_BOOT_MODE_NORMAL or ORIGIN_BOOT_MODE_DEBUG.
+ * BootMode is ORIXIN_BOOT_MODE_NORMAL or ORIXIN_BOOT_MODE_DEBUG.
  * KernelPhysBase and KernelPhysSize describe the loaded kernel image.
  * KernelEntry is the address the bootloader will jump to.
  */
@@ -54,7 +54,7 @@ EFI_STATUS BootInfoCreate(
     EFI_SYSTEM_TABLE *SystemTable,
     EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop,
     const BOOT_INFO_PARAMS *Params,
-    ORIGIN_BOOT_INFO **BootInfo
+    ORIXIN_BOOT_INFO **BootInfo
 );
 
 #endif
