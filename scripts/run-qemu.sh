@@ -1,12 +1,12 @@
 #!/usr/bin/env sh
 #
-# ORIGIN OS
+# ORIXIN OS
 # x86-64 Operating System
 #
-# Copyright (c) 2026 ORIGIN OS Contributors
+# Copyright (c) 2026 ORIXIN OS Contributors
 #
-# Author:     Parav Sharma (PSOrigins)
-# Contact:    psorigins10@gmail.com
+# Author:     Parav Sharma (PSOrixins)
+# Contact:    psorixins@gmail.com
 #
 # Licensed under the Apache License, Version 2.0.
 # See the LICENSE file in the project root for details.
@@ -14,7 +14,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-# Compatibility wrapper for the ORIGIN OS QEMU launcher.
+# Compatibility wrapper for the ORIXIN OS QEMU launcher.
 #
 # Build the project with CMake before invoking this command.
 # Equivalent build command:
@@ -24,4 +24,4 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-exec python3 "$SCRIPT_DIR/origin.py" run "$@"
+exec python3 "$SCRIPT_DIR/orixin.py" run "$@"

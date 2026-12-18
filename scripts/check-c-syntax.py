@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-ORIGIN OS
+ORIXIN OS
 x86-64 Operating System
 
-Copyright (c) 2026 ORIGIN OS Contributors
+Copyright (c) 2026 ORIXIN OS Contributors
 
-Author:     Parav Sharma (PSOrigins)
-Contact:    psorigins10@gmail.com
+Author:     Parav Sharma (PSOrixins)
+Contact:    psorixins@gmail.com
 
 Licensed under the Apache License, Version 2.0.
 See the LICENSE file in the project root for details.
 
 SPDX-License-Identifier: Apache-2.0
 
-C syntax-checking utility for the ORIGIN OS bootloader and kernel.
+C syntax-checking utility for the ORIXIN OS bootloader and kernel.
 """
 
 from __future__ import annotations

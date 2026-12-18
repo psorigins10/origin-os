@@ -1,12 +1,12 @@
 #!/usr/bin/env sh
 #
-# ORIGIN OS
+# ORIXIN OS
 # x86-64 Operating System
 #
-# Copyright (c) 2026 ORIGIN OS Contributors
+# Copyright (c) 2026 ORIXIN OS Contributors
 #
-# Author:     Parav Sharma (PSOrigins)
-# Contact:    psorigins10@gmail.com
+# Author:     Parav Sharma (PSOrixins)
+# Contact:    psorixins@gmail.com
 #
 # Licensed under the Apache License, Version 2.0.
 # See the LICENSE file in the project root for details.
@@ -23,4 +23,4 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-exec python3 "$SCRIPT_DIR/origin.py" esp "$@"
+exec python3 "$SCRIPT_DIR/orixin.py" esp "$@"
