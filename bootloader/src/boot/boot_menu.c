@@ -47,21 +47,6 @@ static BOOLEAN gFootDirty = FALSE;
 /* Small helpers                                                       */
 /* ------------------------------------------------------------------ */
 
-static UINTN GetStringLength(const CHAR16 *Text)
-{
-    UINTN Length = 0;
-
-    if (Text == NULL) {
-        return 0;
-    }
-
-    while (Text[Length] != L'\0') {
-        Length++;
-    }
-
-    return Length;
-}
-
 static void AddMenuEntry(
     BOOT_MENU *Menu,
     const CHAR16 *Name,
