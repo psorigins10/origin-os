@@ -10,5 +10,5 @@ The optional `toolchains/windows-clang-elf.cmake` file can be passed through
 explicit native-Windows kernel compiler selection is desired.
 
 Tool paths can be customized with CMake cache variables such as
-`ORIGIN_BOOT_CC`, `ORIGIN_NASM`, `ORIGIN_QEMU`, `ORIGIN_GDB`, and
-`ORIGIN_OVMF_CODE`.
+`ORIXIN_BOOT_CC`, `ORIXIN_NASM`, `ORIXIN_QEMU`, `ORIXIN_GDB`, and
+`ORIXIN_OVMF_CODE`.

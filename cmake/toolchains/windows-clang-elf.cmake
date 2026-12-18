@@ -1,10 +1,10 @@
-# ORIGIN OS
+# ORIXIN OS
 # x86-64 Operating System
 #
-# Copyright (c) 2026 ORIGIN OS Contributors
+# Copyright (c) 2026 ORIXIN OS Contributors
 #
-# Author:     Parav Sharma (PSOrigins)
-# Contact:    psorigins10@gmail.com
+# Author:     Parav Sharma (PSOrixins)
+# Contact:    psorixins@gmail.com
 #
 # Licensed under the Apache License, Version 2.0.
 # See the LICENSE file in the project root for details.
@@ -13,7 +13,7 @@
 
 # Optional toolchain configuration for native Windows kernel builds.
 #
-# The UEFI application is built separately using ORIGIN_BOOT_CC
+# The UEFI application is built separately using ORIXIN_BOOT_CC
 # and the MinGW toolchain.
 
 set(CMAKE_SYSTEM_NAME Generic)
@@ -24,7 +24,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 
 # Locate the Clang compiler.
 find_program(
-    ORIGIN_CLANG_EXECUTABLE
+    ORIXIN_CLANG_EXECUTABLE
     NAMES clang
     REQUIRED
 )
@@ -32,7 +32,7 @@ find_program(
 # Configure Clang as the kernel C compiler.
 set(
     CMAKE_C_COMPILER
-    "${ORIGIN_CLANG_EXECUTABLE}"
+    "${ORIXIN_CLANG_EXECUTABLE}"
     CACHE FILEPATH "Kernel C compiler"
 )
 
