@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,13 +16,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <origin/boot/boot_info.h>
-#include <origin/mm/memory_map.h>
-#include <origin/mm/phys.h>
+#include <orixin/boot/boot_info.h>
+#include <orixin/mm/memory_map.h>
+#include <orixin/mm/phys.h>
 
 /* The UEFI memory descriptor must retain its expected ABI layout. */
 _Static_assert(
-    sizeof(ORIGIN_EFI_MEMORY_DESCRIPTOR) == 40,
+    sizeof(ORIXIN_EFI_MEMORY_DESCRIPTOR) == 40,
     "UEFI memory descriptor layout must remain 40 bytes"
 );
 
@@ -42,9 +42,9 @@ _Static_assert(
  * @return true if at least one memory descriptor was processed.
  * @return false if the memory map is invalid or contains no descriptors.
  */
-bool origin_memory_map_init(
-    const ORIGIN_BOOT_INFO *boot_info,
-    ORIGIN_MEMORY_MAP_INFO *info
+bool orixin_memory_map_init(
+    const ORIXIN_BOOT_INFO *boot_info,
+    ORIXIN_MEMORY_MAP_INFO *info
 )
 {
     /* Validate the memory-map buffer and descriptor metadata. */
@@ -52,7 +52,7 @@ bool origin_memory_map_init(
         boot_info->memory_map == 0 ||
         boot_info->memory_map_size == 0 ||
         boot_info->memory_descriptor_size <
-            ORIGIN_EFI_MEMORY_DESCRIPTOR_MIN_SIZE ||
+            ORIXIN_EFI_MEMORY_DESCRIPTOR_MIN_SIZE ||
         boot_info->memory_descriptor_size > boot_info->memory_map_size ||
         boot_info->memory_map > UINTPTR_MAX - boot_info->memory_map_size ||
         (boot_info->memory_map_size % boot_info->memory_descriptor_size) != 0)
@@ -61,9 +61,9 @@ bool origin_memory_map_init(
     }
 
     /* Reset the allocator before importing the available regions. */
-    origin_phys_reset();
+    orixin_phys_reset();
 
-    ORIGIN_MEMORY_MAP_INFO local_info = {0};
+    ORIXIN_MEMORY_MAP_INFO local_info = {0};
 
     const uint8_t *map =
         (const uint8_t *)(uintptr_t)boot_info->memory_map;
@@ -74,14 +74,14 @@ bool origin_memory_map_init(
     /* Process descriptors using the firmware-provided descriptor stride. */
     for (uint64_t index = 0; index < count; ++index)
     {
-        const ORIGIN_EFI_MEMORY_DESCRIPTOR *descriptor =
-            (const ORIGIN_EFI_MEMORY_DESCRIPTOR *)(const void *)
+        const ORIXIN_EFI_MEMORY_DESCRIPTOR *descriptor =
+            (const ORIXIN_EFI_MEMORY_DESCRIPTOR *)(const void *)
                 (map + (index * stride));
 
         ++local_info.descriptor_count;
 
         /* Ignore firmware and loader regions that are not conventional RAM. */
-        if (descriptor->type != ORIGIN_EFI_CONVENTIONAL_MEMORY ||
+        if (descriptor->type != ORIXIN_EFI_CONVENTIONAL_MEMORY ||
             descriptor->number_of_pages == 0)
         {
             continue;
@@ -89,20 +89,20 @@ bool origin_memory_map_init(
 
         /* Reject page-count multiplication overflow. */
         if (descriptor->number_of_pages >
-            UINT64_MAX / ORIGIN_PAGE_SIZE)
+            UINT64_MAX / ORIXIN_PAGE_SIZE)
         {
             continue;
         }
 
         const uint64_t region_size =
-            descriptor->number_of_pages * ORIGIN_PAGE_SIZE;
+            descriptor->number_of_pages * ORIXIN_PAGE_SIZE;
 
         /* Reject physical regions whose end address would overflow. */
         if (region_size > UINT64_MAX - descriptor->physical_start)
             continue;
 
         /* Register the validated conventional memory region. */
-        origin_phys_add_usable_region(
+        orixin_phys_add_usable_region(
             descriptor->physical_start,
             region_size
         );

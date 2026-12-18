@@ -1,14 +1,14 @@
 # Kernel Memory Management (`mm/`)
 
 The `mm/` directory contains the architecture-independent foundations of
-ORIGIN OS memory management.
+ORIXIN OS memory management.
 
 ## Initial scope
 
 - `memory_map.c` validates and imports the final UEFI memory map.
 - `phys.c` tracks 4 KiB physical frames with a fixed bitmap allocator.
 - `page.c` reserves a translation unit for page-level operations.
-- `include/origin/mm/` contains the public MM types and interfaces.
+- `include/orixin/mm/` contains the public MM types and interfaces.
 
 ## Current behavior and limits
 

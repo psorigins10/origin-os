@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -27,18 +27,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <origin/mm/page.h>
-#include <origin/mm/phys.h>
+#include <orixin/mm/page.h>
+#include <orixin/mm/phys.h>
 
 /*
  * Number of physical frames addressable by the allocator and the
  * corresponding bitmap storage requirement.
  */
-#define ORIGIN_PHYS_FRAME_COUNT \
-    (ORIGIN_PHYS_MAX_ADDRESS / ORIGIN_PAGE_SIZE)
+#define ORIXIN_PHYS_FRAME_COUNT \
+    (ORIXIN_PHYS_MAX_ADDRESS / ORIXIN_PAGE_SIZE)
 
-#define ORIGIN_BITMAP_BYTES \
-    ((ORIGIN_PHYS_FRAME_COUNT + 7ULL) / 8ULL)
+#define ORIXIN_BITMAP_BYTES \
+    ((ORIXIN_PHYS_FRAME_COUNT + 7ULL) / 8ULL)
 
 /*
  * The usable bitmap identifies frames backed by conventional RAM.
@@ -50,8 +50,8 @@
  * These arrays reside in the kernel image and are not part of the
  * conventional memory regions registered with the allocator.
  */
-static uint8_t usable_bitmap[ORIGIN_BITMAP_BYTES];
-static uint8_t allocated_bitmap[ORIGIN_BITMAP_BYTES];
+static uint8_t usable_bitmap[ORIXIN_BITMAP_BYTES];
+static uint8_t allocated_bitmap[ORIXIN_BITMAP_BYTES];
 
 /* Aggregate allocator statistics. */
 static uint64_t total_usable_pages;
@@ -87,9 +87,9 @@ static void bitmap_clear(uint8_t *bitmap, uint64_t index)
  * All frames are initially unavailable. Usable regions must be
  * registered separately before frames can be allocated.
  */
-void origin_phys_reset(void)
+void orixin_phys_reset(void)
 {
-    for (uint64_t i = 0; i < ORIGIN_BITMAP_BYTES; ++i)
+    for (uint64_t i = 0; i < ORIXIN_BITMAP_BYTES; ++i)
     {
         usable_bitmap[i] = 0;
         allocated_bitmap[i] = 0xFFU;
@@ -104,43 +104,43 @@ void origin_phys_reset(void)
  * Register a physical memory region as usable.
  *
  * Only complete pages contained within the supplied region are
- * registered. Frames below ORIGIN_PHYS_MIN_ADDRESS remain reserved.
+ * registered. Frames below ORIXIN_PHYS_MIN_ADDRESS remain reserved.
  *
  * Previously registered frames are not counted twice.
  */
-void origin_phys_add_usable_region(
-    origin_phys_addr_t base,
+void orixin_phys_add_usable_region(
+    orixin_phys_addr_t base,
     uint64_t length
 )
 {
-    if (length == 0 || base >= ORIGIN_PHYS_MAX_ADDRESS)
+    if (length == 0 || base >= ORIXIN_PHYS_MAX_ADDRESS)
         return;
 
     /* Reject arithmetic overflow before calculating the region end. */
     if (length > UINT64_MAX - base)
         return;
 
-    if (base > UINT64_MAX - ORIGIN_PAGE_MASK)
+    if (base > UINT64_MAX - ORIXIN_PAGE_MASK)
         return;
 
-    origin_phys_addr_t start = origin_page_align_up(base);
-    origin_phys_addr_t end = origin_page_align_down(base + length);
+    orixin_phys_addr_t start = orixin_page_align_up(base);
+    orixin_phys_addr_t end = orixin_page_align_down(base + length);
 
     /* Preserve low memory for firmware and legacy platform structures. */
-    if (start < ORIGIN_PHYS_MIN_ADDRESS)
-        start = ORIGIN_PHYS_MIN_ADDRESS;
+    if (start < ORIXIN_PHYS_MIN_ADDRESS)
+        start = ORIXIN_PHYS_MIN_ADDRESS;
 
-    if (end > ORIGIN_PHYS_MAX_ADDRESS)
-        end = ORIGIN_PHYS_MAX_ADDRESS;
+    if (end > ORIXIN_PHYS_MAX_ADDRESS)
+        end = ORIXIN_PHYS_MAX_ADDRESS;
 
     if (start >= end)
         return;
 
-    for (origin_phys_addr_t address = start;
+    for (orixin_phys_addr_t address = start;
          address < end;
-         address += ORIGIN_PAGE_SIZE)
+         address += ORIXIN_PAGE_SIZE)
     {
-        uint64_t frame = origin_phys_to_pfn(address);
+        uint64_t frame = orixin_phys_to_pfn(address);
 
         /*
          * Register each frame only once. This also prevents overlapping
@@ -161,19 +161,19 @@ void origin_phys_add_usable_region(
  * Allocate one physical page frame.
  *
  * Returns the physical base address of the allocated frame, or
- * ORIGIN_PHYS_ADDR_INVALID when no frame is available.
+ * ORIXIN_PHYS_ADDR_INVALID when no frame is available.
  */
-origin_phys_addr_t origin_phys_alloc_page(void)
+orixin_phys_addr_t orixin_phys_alloc_page(void)
 {
     if (free_pages == 0)
-        return ORIGIN_PHYS_ADDR_INVALID;
+        return ORIXIN_PHYS_ADDR_INVALID;
 
     /*
      * Scan physical frames in ascending address order and select the
      * first frame registered as usable and currently unallocated.
      */
     for (uint64_t frame = 0;
-         frame < ORIGIN_PHYS_FRAME_COUNT;
+         frame < ORIXIN_PHYS_FRAME_COUNT;
          ++frame)
     {
         if (bitmap_test(usable_bitmap, frame) &&
@@ -184,7 +184,7 @@ origin_phys_addr_t origin_phys_alloc_page(void)
             --free_pages;
             ++allocated_pages;
 
-            return origin_pfn_to_phys(frame);
+            return orixin_pfn_to_phys(frame);
         }
     }
 
@@ -192,7 +192,7 @@ origin_phys_addr_t origin_phys_alloc_page(void)
      * A nonzero free-page counter with no matching bitmap entry
      * indicates inconsistent allocator state.
      */
-    return ORIGIN_PHYS_ADDR_INVALID;
+    return ORIXIN_PHYS_ADDR_INVALID;
 }
 
 /*
@@ -201,16 +201,16 @@ origin_phys_addr_t origin_phys_alloc_page(void)
  * Only aligned frames within the allocator's managed range that are
  * both usable and currently allocated can be released.
  */
-bool origin_phys_free_page(origin_phys_addr_t address)
+bool orixin_phys_free_page(orixin_phys_addr_t address)
 {
-    if (!ORIGIN_PAGE_IS_ALIGNED(address) ||
-        address < ORIGIN_PHYS_MIN_ADDRESS ||
-        address >= ORIGIN_PHYS_MAX_ADDRESS)
+    if (!ORIXIN_PAGE_IS_ALIGNED(address) ||
+        address < ORIXIN_PHYS_MIN_ADDRESS ||
+        address >= ORIXIN_PHYS_MAX_ADDRESS)
     {
         return false;
     }
 
-    uint64_t frame = origin_phys_to_pfn(address);
+    uint64_t frame = orixin_phys_to_pfn(address);
 
     /*
      * Reject frames that are reserved, were never registered as usable,
@@ -235,7 +235,7 @@ bool origin_phys_free_page(origin_phys_addr_t address)
  *
  * A NULL output pointer is ignored.
  */
-void origin_phys_get_stats(ORIGIN_PHYS_STATS *stats)
+void orixin_phys_get_stats(ORIXIN_PHYS_STATS *stats)
 {
     if (stats == NULL)
         return;
