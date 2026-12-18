@@ -1,6 +1,6 @@
-# Build ORIGIN OS
+# Build ORIXIN OS
 
-ORIGIN OS uses CMake with Ninja. Install CMake, Ninja, Python 3, NASM,
+ORIXIN OS uses CMake with Ninja. Install CMake, Ninja, Python 3, NASM,
 MinGW-w64 GCC, and the host-specific kernel compiler. QEMU, OVMF, and mtools
 are additionally required for the emulator workflow.
 

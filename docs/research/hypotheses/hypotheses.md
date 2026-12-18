@@ -1,6 +1,6 @@
-# ORIGIN OS — Research Hypotheses
+# ORIXIN OS — Research Hypotheses
 
-This document contains hypotheses and research directions for ORIGIN OS.
+This document contains hypotheses and research directions for ORIXIN OS.
 
 These are not guaranteed features or final architectural decisions. They represent ideas that will be investigated, prototyped, measured, and potentially revised as the project develops.
 
@@ -481,7 +481,7 @@ Instead of:
 AI → shell → arbitrary commands
 ```
 
-ORIGIN could explore:
+ORIXIN could explore:
 
 ```text
 AI
@@ -533,7 +533,7 @@ Audit history
 
 ## H21 — AI-Assisted Device Security Analysis
 
-ORIGIN will investigate whether an operating system that exposes structured, permission-controlled information about connected devices can enable an AI agent to perform explainable security assessment and remediation while maintaining strict limits on its authority.
+ORIXIN will investigate whether an operating system that exposes structured, permission-controlled information about connected devices can enable an AI agent to perform explainable security assessment and remediation while maintaining strict limits on its authority.
 
 ## H22 — Automatic OS Adaption
 
@@ -547,7 +547,7 @@ Should AI agents be treated as first-class operating-system entities rather than
 
 # Long-Term Research Direction
 
-The central ORIGIN hypothesis is:
+The central ORIXIN hypothesis is:
 
 > **An operating system designed from the beginning for intelligent system management may provide capabilities and abstractions that are difficult to achieve by simply adding an AI assistant on top of an existing operating system.**
 
@@ -569,4 +569,4 @@ Experiments
 Revision
 ```
 
-These hypotheses are intentionally subject to change. A hypothesis may be supported, rejected, modified, or replaced as ORIGIN develops.
+These hypotheses are intentionally subject to change. A hypothesis may be supported, rejected, modified, or replaced as ORIXIN develops.

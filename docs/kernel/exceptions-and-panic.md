@@ -1,6 +1,6 @@
 # Exception and Panic Handling
 
-ORIGIN OS currently has two related but distinct fatal-error paths:
+ORIXIN OS currently has two related but distinct fatal-error paths:
 
 - **CPU exception handling:** the IDT routes selected processor exceptions to assembly entry stubs, which pass a saved frame to C.
 - **Kernel panic handling:** kernel code calls `panic(message)` to print a reason and a register snapshot to the serial port.
@@ -40,7 +40,7 @@ The public `panic(message)` function:
 
 1. Disables maskable interrupts.
 2. Writes a panic banner and reason directly to serial output.
-3. Calls the assembly `register_capture` helper to fill an `ORIGIN_REGISTER_CONTEXT`.
+3. Calls the assembly `register_capture` helper to fill an `ORIXIN_REGISTER_CONTEXT`.
 4. Prints general-purpose registers and the captured RSP, RIP, and RFLAGS.
 5. Prints exception vector and error code if the context marks exception metadata as available.
 6. Halts the processor.

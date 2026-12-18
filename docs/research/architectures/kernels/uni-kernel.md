@@ -91,10 +91,10 @@ However, complexity can move into the build and deployment system, especially wh
 - Can unikernels dynamically adapt without rebuilding?
 - Can the benefits of unikernels be achieved without their deployment complexity?
 
-## What Could ORIGIN Learn?
+## What Could ORIXIN Learn?
 
 - Specialization can reduce unnecessary system overhead.
 - Smaller software stacks can reduce the attack surface.
 - Isolation can prevent one workload from affecting others.
 - Specialization introduces maintenance and deployment challenges.
-- ORIGIN could investigate whether an OS can achieve specialization dynamically instead of requiring a separate image for every workload.
+- ORIXIN could investigate whether an OS can achieve specialization dynamically instead of requiring a separate image for every workload.

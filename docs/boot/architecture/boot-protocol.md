@@ -1,18 +1,18 @@
-# ORIGIN Boot Protocol
+# ORIXIN Boot Protocol
 
-The ORIGIN boot protocol is the interface between the UEFI bootloader and the
-ORIGIN kernel. The bootloader collects everything the kernel needs from the
+The ORIXIN boot protocol is the interface between the UEFI bootloader and the
+ORIXIN kernel. The bootloader collects everything the kernel needs from the
 firmware while UEFI Boot Services are still available, then terminates Boot
 Services and jumps to the kernel entry point.
 
-The shared definition lives in `include/origin/boot/boot_info.h`. The
+The shared definition lives in `include/orixin/boot/boot_info.h`. The
 bootloader and the kernel include the same file.
 
 ## Versions
 
 ```text
-Protocol  0.2   (ORIGIN_BOOT_PROTOCOL_MAJOR / _MINOR)
-Bootloader 0.2  (ORIGIN_BOOTLOADER_MAJOR / _MINOR)
+Protocol  0.2   (ORIXIN_BOOT_PROTOCOL_MAJOR / _MINOR)
+Bootloader 0.2  (ORIXIN_BOOTLOADER_MAJOR / _MINOR)
 ```
 
 | Protocol | Added |
@@ -28,21 +28,21 @@ Compatibility rules:
   never move.
 - A kernel reads an appended field only when `boot_protocol_minor` is high
   enough **and** `struct_size` covers it. The kernel in this repository does
-  this with `ORIGIN_BOOT_INFO_SIZE_V0_2`.
+  this with `ORIXIN_BOOT_INFO_SIZE_V0_2`.
 
 A kernel that only knows protocol 0.1 keeps working with a 0.2 bootloader, and
 a 0.2 kernel keeps working (with less information) with a 0.1 bootloader.
 
 ## Structure
 
-`ORIGIN_BOOT_INFO` is 336 bytes. Every field is naturally aligned and the
+`ORIXIN_BOOT_INFO` is 336 bytes. Every field is naturally aligned and the
 bootloader zeroes the whole structure before filling it, so padding and unset
 fields are always zero.
 
 ```text
 offset  field
 ------  ------------------------------------------------------------
-  0     magic                       0x4F524947494E424F ("ORIGINBO")
+  0     magic                       0x4F524947494E424F ("ORIXINBO")
   8     boot_protocol_major/minor   uint16 x2
  12     bootloader_major/minor      uint16 x2
  16     memory_map                  address of the final UEFI memory map
@@ -77,16 +77,16 @@ firmware did not provide it.
 
 | Flag | Meaning |
 |---|---|
-| `ORIGIN_BOOT_FLAG_UEFI` | Booted through UEFI. |
-| `ORIGIN_BOOT_FLAG_FRAMEBUFFER` | `fb_*` fields describe a usable linear framebuffer. Not set for Blt-only modes. |
-| `ORIGIN_BOOT_FLAG_ACPI` | `acpi_rsdp` is valid. |
-| `ORIGIN_BOOT_FLAG_ACPI_XSDT` | The RSDP is ACPI 2.0 or newer, so an XSDT exists. |
-| `ORIGIN_BOOT_FLAG_SMBIOS` | `smbios_entry` is valid. |
-| `ORIGIN_BOOT_FLAG_SECURE_BOOT` | Secure Boot was enabled. |
-| `ORIGIN_BOOT_FLAG_RNG` | `rng_seed` came from the firmware RNG protocol. |
-| `ORIGIN_BOOT_FLAG_RTC` | `boot_time_*` are valid. |
-| `ORIGIN_BOOT_FLAG_RUNTIME` | `efi_system_table` and `efi_runtime_services` are valid. |
-| `ORIGIN_BOOT_FLAG_DEBUG` | The debug boot mode was selected. |
+| `ORIXIN_BOOT_FLAG_UEFI` | Booted through UEFI. |
+| `ORIXIN_BOOT_FLAG_FRAMEBUFFER` | `fb_*` fields describe a usable linear framebuffer. Not set for Blt-only modes. |
+| `ORIXIN_BOOT_FLAG_ACPI` | `acpi_rsdp` is valid. |
+| `ORIXIN_BOOT_FLAG_ACPI_XSDT` | The RSDP is ACPI 2.0 or newer, so an XSDT exists. |
+| `ORIXIN_BOOT_FLAG_SMBIOS` | `smbios_entry` is valid. |
+| `ORIXIN_BOOT_FLAG_SECURE_BOOT` | Secure Boot was enabled. |
+| `ORIXIN_BOOT_FLAG_RNG` | `rng_seed` came from the firmware RNG protocol. |
+| `ORIXIN_BOOT_FLAG_RTC` | `boot_time_*` are valid. |
+| `ORIXIN_BOOT_FLAG_RUNTIME` | `efi_system_table` and `efi_runtime_services` are valid. |
+| `ORIXIN_BOOT_FLAG_DEBUG` | The debug boot mode was selected. |
 
 ## Boot mode
 
@@ -94,8 +94,8 @@ firmware did not provide it.
 
 | Value | Constant | Menu entry |
 |---|---|---|
-| 0 | `ORIGIN_BOOT_MODE_NORMAL` | Boot ORIGIN OS |
-| 1 | `ORIGIN_BOOT_MODE_DEBUG` | Boot ORIGIN OS - Debug Mode |
+| 0 | `ORIXIN_BOOT_MODE_NORMAL` | Boot ORIXIN OS |
+| 1 | `ORIXIN_BOOT_MODE_DEBUG` | Boot ORIXIN OS - Debug Mode |
 
 The command line carries the same decision as text: `boot=normal` or
 `boot=debug`. `cmdline` is a NUL-terminated ASCII string and `cmdline_size`
@@ -138,7 +138,7 @@ larger than `fb_width`.
 | 2 | Bit mask: use `fb_red_mask`, `fb_green_mask`, `fb_blue_mask`, `fb_reserved_mask` |
 
 The masks are zero for formats 0 and 1. A Blt-only GOP mode has no linear
-framebuffer; the bootloader leaves `ORIGIN_BOOT_FLAG_FRAMEBUFFER` clear.
+framebuffer; the bootloader leaves `ORIXIN_BOOT_FLAG_FRAMEBUFFER` clear.
 
 ## Kernel image
 
@@ -158,11 +158,11 @@ searching the memory map for it.
 | `efi_revision`, `firmware_revision` | UEFI specification revision and the vendor's firmware revision. |
 | `firmware_vendor` | Vendor name converted to ASCII. Characters outside printable ASCII become `?`. |
 | `boot_time_*` | RTC time when the bootloader started, as reported by the firmware. The time zone is whatever the firmware clock uses. |
-| `bootloader_name` | `ORIGIN BOOT`. |
+| `bootloader_name` | `ORIXIN BOOT`. |
 
 ## Entropy
 
-`rng_seed` holds 32 bytes from `EFI_RNG_PROTOCOL` and `ORIGIN_BOOT_FLAG_RNG` is
+`rng_seed` holds 32 bytes from `EFI_RNG_PROTOCOL` and `ORIXIN_BOOT_FLAG_RNG` is
 set when the firmware delivered them. If the protocol is missing or fails, the
 seed stays all zero and the flag stays clear. The bootloader never fills the
 seed with a weak substitute, so a set flag is a statement the kernel can rely on.
@@ -173,19 +173,19 @@ The bootloader calls the kernel ELF entry point (`kernel_entry`) through a
 function pointer declared with the System V AMD64 ABI:
 
 ```c
-typedef void (__attribute__((sysv_abi)) *KERNEL_ENTRY)(ORIGIN_BOOT_INFO *);
+typedef void (__attribute__((sysv_abi)) *KERNEL_ENTRY)(ORIXIN_BOOT_INFO *);
 ```
 
 On entry:
 
 ```text
-RDI = ORIGIN_BOOT_INFO *
+RDI = ORIXIN_BOOT_INFO *
 interrupts disabled (cli)
 UEFI Boot Services terminated
 ```
 
 `kernel_entry` keeps `RDI`, sets up a 16 KiB bootstrap stack, clears `RBP` and
-calls `kernel_main(ORIGIN_BOOT_INFO *)`. The bootloader is built with MinGW
+calls `kernel_main(ORIXIN_BOOT_INFO *)`. The bootloader is built with MinGW
 (Microsoft x64 ABI) and the kernel with the System V ABI, which is why the
 function pointer type carries `sysv_abi`.
 
@@ -200,7 +200,7 @@ GetMemoryMap       final map and map key
 ExitBootServices   Boot Services end here
 memory_map*        filled in right after the exit; no further UEFI calls
 cli
-kernel_entry(RDI = ORIGIN_BOOT_INFO *)
+kernel_entry(RDI = ORIXIN_BOOT_INFO *)
 ```
 
 After `ExitBootServices()` succeeds the bootloader performs no further UEFI
@@ -221,7 +221,7 @@ They would be added as appended fields with a minor version bump.
 
 ## Contract stability
 
-`ORIGIN_BOOT_INFO` is an ABI-level structure. Changing a field's order, type or
+`ORIXIN_BOOT_INFO` is an ABI-level structure. Changing a field's order, type or
 width changes the binary contract. Append fields, bump the minor version, add
-the matching `ORIGIN_BOOT_FLAG_*` bit if the data can be absent, and extend the
+the matching `ORIXIN_BOOT_FLAG_*` bit if the data can be absent, and extend the
 `_Static_assert` checks.

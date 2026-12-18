@@ -1,7 +1,7 @@
-# ORIGIN OS — Kernel Architecture Cheat Sheet
+# ORIXIN OS — Kernel Architecture Cheat Sheet
 
 > Master comparison of existing kernel architecture families.
-> Purpose: understand trade-offs before designing ORIGIN OS.
+> Purpose: understand trade-offs before designing ORIXIN OS.
 
 ---
 
@@ -37,7 +37,7 @@
 
 **Examples:** Linux, FreeBSD, OpenBSD, NetBSD
 
-**ORIGIN lesson:** Can we keep direct communication without unnecessarily increasing the privileged attack surface?
+**ORIXIN lesson:** Can we keep direct communication without unnecessarily increasing the privileged attack surface?
 
 ---
 
@@ -59,7 +59,7 @@
 
 **Examples:** MINIX 3, seL4, QNX
 
-**ORIGIN lesson:** Isolation is valuable, but communication between isolated components has a cost.
+**ORIXIN lesson:** Isolation is valuable, but communication between isolated components has a cost.
 
 ---
 
@@ -80,7 +80,7 @@
 
 **Examples:** Windows NT family, Apple XNU
 
-**ORIGIN lesson:** Combining architectures can balance trade-offs but does not automatically eliminate them.
+**ORIXIN lesson:** Combining architectures can balance trade-offs but does not automatically eliminate them.
 
 ---
 
@@ -102,7 +102,7 @@
 
 **Examples:** MIT Exokernel research
 
-**ORIGIN lesson:** Separate resource protection from resource policy when useful.
+**ORIXIN lesson:** Separate resource protection from resource policy when useful.
 
 ---
 
@@ -122,7 +122,7 @@
 - System-wide complexity can increase
 - Performance depends heavily on implementation
 
-**ORIGIN lesson:** Minimize privileged code without simply moving the complexity somewhere else.
+**ORIXIN lesson:** Minimize privileged code without simply moving the complexity somewhere else.
 
 ---
 
@@ -156,7 +156,7 @@ One specialized image
 
 **Examples:** MirageOS, IncludeOS, OSv
 
-**ORIGIN lesson:** Specialization can improve efficiency, but static specialization creates maintenance problems.
+**ORIXIN lesson:** Specialization can improve efficiency, but static specialization creates maintenance problems.
 
 ---
 
@@ -192,7 +192,7 @@ Kernel D → Cores 12–15
 
 **Example:** Barrelfish
 
-**ORIGIN lesson:** Distributed control can improve scalability, but coordination becomes a fundamental cost.
+**ORIXIN lesson:** Distributed control can improve scalability, but coordination becomes a fundamental cost.
 
 ---
 
@@ -258,7 +258,7 @@ Complexity can move outside the kernel.
 
 ---
 
-# Questions ORIGIN Should Investigate
+# Questions ORIXIN Should Investigate
 
 1. Can strong isolation be achieved without excessive IPC overhead?
 2. Can high performance be maintained without putting everything in kernel space?
@@ -274,11 +274,11 @@ Complexity can move outside the kernel.
 
 ---
 
-# ORIGIN Research Principle
+# ORIXIN Research Principle
 
 Do **not** ask:
 
-> "Which existing architecture should ORIGIN copy?"
+> "Which existing architecture should ORIXIN copy?"
 
 Ask:
 
@@ -288,7 +288,7 @@ Research → Identify limitations → Find recurring trade-offs → Form hypothe
 
 ---
 
-# Current ORIGIN Hypothesis
+# Current ORIXIN Hypothesis
 
 **Not a final architecture.**
 

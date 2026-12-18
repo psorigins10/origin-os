@@ -1,4 +1,4 @@
-# ORIGIN Boot Menu
+# ORIXIN Boot Menu
 
 The boot menu is the first thing a person sees. It is drawn by
 `bootloader/src/boot/boot_menu.c` on top of the UEFI Graphics Output Protocol.
@@ -11,8 +11,8 @@ while you are not interacting with it.
 
 | Entry | What it does |
 |---|---|
-| **Boot ORIGIN OS** | Normal boot. Meant to start the graphical desktop (not written yet; the kernel falls back to the terminal for now). |
-| **Boot ORIGIN OS - Debug Mode** | Boots into the developer terminal with the full kernel log on screen and COM1. |
+| **Boot ORIXIN OS** | Normal boot. Meant to start the graphical desktop (not written yet; the kernel falls back to the terminal for now). |
+| **Boot ORIXIN OS - Debug Mode** | Boots into the developer terminal with the full kernel log on screen and COM1. |
 | **Restart** | Resets the computer through UEFI Runtime Services. |
 | **Shutdown** | Powers off through UEFI Runtime Services. |
 | **Firmware Setup** | Asks the firmware to open its setup screen on the next reset. |
@@ -40,10 +40,10 @@ description: green for success, red for failure.
 The menu stores the selection and the boot flow reads it with:
 
 ```c
-UINT32 BootMenuGetBootMode(void);   /* ORIGIN_BOOT_MODE_NORMAL or _DEBUG */
+UINT32 BootMenuGetBootMode(void);   /* ORIXIN_BOOT_MODE_NORMAL or _DEBUG */
 ```
 
-The boot flow puts the value into `ORIGIN_BOOT_INFO.boot_mode` and the command
+The boot flow puts the value into `ORIXIN_BOOT_INFO.boot_mode` and the command
 line. See the [boot protocol](boot-protocol.md). `BootMenuRun()` keeps its
 original signature.
 

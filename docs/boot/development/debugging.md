@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-ORIGIN OS supports source-level kernel debugging using GNU Debugger (GDB) and QEMU's GDB remote debugging stub.
+ORIXIN OS supports source-level kernel debugging using GNU Debugger (GDB) and QEMU's GDB remote debugging stub.
 
 The debugging workflow allows developers to set breakpoints, inspect CPU registers and memory, examine stack frames, and step through kernel instructions.
 
@@ -11,7 +11,7 @@ The debugging workflow allows developers to set breakpoints, inspect CPU registe
 - QEMU with x86-64 system emulation
 - GNU Debugger (GDB)
 - GCC with debug information support
-- A successfully built ORIGIN OS kernel and bootable ESP image
+- A successfully built ORIXIN OS kernel and bootable ESP image
 
 ## 3. Debug Build
 

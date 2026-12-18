@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This directory contains research related to CPU scheduling for ORIGIN OS.
+This directory contains research related to CPU scheduling for ORIXIN OS.
 
 The research focuses on understanding how operating systems select runnable threads for CPU execution and how scheduling behavior can be adapted to different workload conditions.
 
@@ -19,7 +19,7 @@ Current areas of investigation:
 
 ## Current Research Direction
 
-ORIGIN is investigating an **Adaptive Scheduling Architecture**.
+ORIXIN is investigating an **Adaptive Scheduling Architecture**.
 
 The current direction is to study whether scheduling behavior can be adjusted using runtime system information such as:
 

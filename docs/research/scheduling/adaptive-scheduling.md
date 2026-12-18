@@ -4,7 +4,7 @@
 
 **Research / Investigation**
 
-ORIGIN OS is investigating adaptive CPU scheduling as a potential scheduling approach.
+ORIXIN OS is investigating adaptive CPU scheduling as a potential scheduling approach.
 
 ## Background
 
@@ -52,6 +52,6 @@ AI or machine learning may be investigated separately if future research identif
 
 ## Current Position
 
-Adaptive scheduling is a research direction, not a finalized ORIGIN OS architecture.
+Adaptive scheduling is a research direction, not a finalized ORIXIN OS architecture.
 
 Further research and experimentation are required before selecting an implementation or scheduling policy.

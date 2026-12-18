@@ -1,6 +1,6 @@
 # UEFI
 
-ORIGIN uses the UEFI firmware environment as the boot interface for the
+ORIXIN uses the UEFI firmware environment as the boot interface for the
 bootloader.
 
 The bootloader maintains its own UEFI type and protocol declarations under
@@ -92,7 +92,7 @@ Services operations before transferring control to the kernel.
 `EFI_RUNTIME_SERVICES` contains firmware services that may remain available
 after `ExitBootServices()`.
 
-The ORIGIN UEFI interface layer declares the Runtime Services table, but the
+The ORIXIN UEFI interface layer declares the Runtime Services table, but the
 current bootloader does not use Runtime Services during the kernel handoff.
 
 Runtime Services are therefore not part of the current boot protocol.
@@ -149,20 +149,20 @@ The bootloader obtains:
 - Pixels per scanline.
 - Pixel format.
 
-These values are stored in `ORIGIN_BOOT_INFO` and passed to the kernel.
+These values are stored in `ORIXIN_BOOT_INFO` and passed to the kernel.
 
 ## Kernel Loading
 
 The bootloader loads the kernel as an ELF64 image.
 
 The kernel file is located through the UEFI filesystem interfaces and read
-into memory before being processed by the ORIGIN ELF loader.
+into memory before being processed by the ORIXIN ELF loader.
 
 The ELF loader validates and loads the required kernel image data and
 provides the kernel entry point.
 
 The bootloader does not use UEFI `LoadImage()` and `StartImage()` for the
-ORIGIN kernel. The kernel is loaded and entered directly by the ORIGIN
+ORIXIN kernel. The kernel is loaded and entered directly by the ORIXIN
 bootloader.
 
 ## Memory Management
@@ -222,7 +222,7 @@ After successful termination:
 
 ## UEFI Interface Layer
 
-ORIGIN maintains its own declarations for the UEFI interfaces required by
+ORIXIN maintains its own declarations for the UEFI interfaces required by
 the bootloader.
 
 The declarations are located under:
@@ -267,7 +267,7 @@ its primary boot interface.
 Instead, the bootloader collects the required information and constructs:
 
 ```c
-ORIGIN_BOOT_INFO
+ORIXIN_BOOT_INFO
 ```
 
 The boot information is passed to the kernel after `ExitBootServices()`

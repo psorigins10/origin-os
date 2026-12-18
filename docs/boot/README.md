@@ -1,6 +1,6 @@
-# ORIGIN Boot Documentation
+# ORIXIN Boot Documentation
 
-Documentation for the ORIGIN OS bootloader, its UEFI environment, boot
+Documentation for the ORIXIN OS bootloader, its UEFI environment, boot
 sequence, kernel handoff protocol, build system, and testing workflow.
 
 ## Architecture

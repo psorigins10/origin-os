@@ -1,13 +1,13 @@
 # Memory Management
 
-ORIGIN OS starts with a deliberately small memory-management subsystem under
+ORIXIN OS starts with a deliberately small memory-management subsystem under
 `kernel/mm/`, following the Linux kernel's practice of keeping memory
 management responsibilities in a dedicated `mm/` area.
 
 ## Boot-time memory map
 
 The bootloader obtains the final UEFI memory map as part of
-`ExitBootServices`. `ORIGIN_BOOT_INFO` passes the map address, total byte size,
+`ExitBootServices`. `ORIXIN_BOOT_INFO` passes the map address, total byte size,
 and descriptor stride to the kernel.
 
 The kernel must use the firmware-provided descriptor stride. It must not
@@ -32,7 +32,7 @@ releasing firmware or loader-owned memory.
 
 Physical addresses are not C pointers. The current kernel does not yet
 provide a direct physical map or a virtual-memory manager, so callers must
-not dereference an address returned by `origin_phys_alloc_page()`.
+not dereference an address returned by `orixin_phys_alloc_page()`.
 
 The allocator reserves memory below 1 MiB and intentionally has a 4 GiB
 physical-address ceiling. Both are bootstrap constraints, not architectural
@@ -40,7 +40,7 @@ limits of x86-64.
 
 ## Public interfaces
 
-Headers are in `include/origin/mm/`:
+Headers are in `include/orixin/mm/`:
 
 | Header | Responsibility |
 |---|---|
@@ -51,8 +51,8 @@ Headers are in `include/origin/mm/`:
 
 ## Initialization
 
-After validating `ORIGIN_BOOT_INFO`, `kernel_main()` calls
-`origin_memory_map_init()`. This resets the physical allocator and imports
+After validating `ORIXIN_BOOT_INFO`, `kernel_main()` calls
+`orixin_memory_map_init()`. This resets the physical allocator and imports
 usable conventional-memory regions. A malformed or empty map causes early
 kernel initialization to halt rather than silently running with an
 uninitialized allocator.
@@ -74,7 +74,7 @@ The next safe milestones are:
 Linux separates early boot memory discovery/allocation from the normal page
 allocator. Its `memblock` code tracks memory and reserved regions during early
 boot, then releases eligible pages to the normal page allocator later.
-ORIGIN OS borrows this separation of responsibilities, not Linux's complete
+ORIXIN OS borrows this separation of responsibilities, not Linux's complete
 implementation or API surface.
 
 Reference: [Linux kernel — Boot time memory management](https://www.kernel.org/doc/html/latest/core-api/boot-time-mm.html).

@@ -108,10 +108,10 @@ Multikernel
 → Distributed control + scalability
 → Communication and coordination complexity
 
-## What Could ORIGIN Learn?
+## What Could ORIXIN Learn?
 
 - Local decisions can improve scalability.
 - A system can be designed as cooperating components rather than one centralized kernel.
 - Failure isolation is possible but recovery must be explicitly designed.
 - Communication between independent components is a major architectural cost.
-- ORIGIN should investigate when centralized control is useful and when it becomes a bottleneck.
+- ORIXIN should investigate when centralized control is useful and when it becomes a bottleneck.

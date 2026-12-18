@@ -1,6 +1,6 @@
 # Boot Testing
 
-The ORIGIN bootloader is tested in a virtual UEFI environment using QEMU and OVMF.
+The ORIXIN bootloader is tested in a virtual UEFI environment using QEMU and OVMF.
 
 ## Environment
 
@@ -22,12 +22,12 @@ This builds the bootloader, prepares the ESP image, and launches QEMU.
 
 ## Expected Result
 
-A successful boot transfers control from the UEFI firmware to the ORIGIN bootloader.
+A successful boot transfers control from the UEFI firmware to the ORIXIN bootloader.
 
 The current bootloader displays:
 
 ```text
-Welcome To ORIGIN Boot
+Welcome To ORIXIN Boot
 ```
 
 and remains running.
@@ -41,7 +41,7 @@ A boot is considered successful when:
 3. QEMU starts with OVMF.
 4. UEFI locates `EFI/BOOT/BOOTX64.EFI`.
 5. `efi_main()` executes.
-6. The ORIGIN boot message is displayed.
+6. The ORIXIN boot message is displayed.
 
 ## Test Environment
 

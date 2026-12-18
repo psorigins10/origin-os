@@ -1,6 +1,6 @@
 # Build system
 
-ORIGIN OS uses **CMake with Ninja** as its primary build system. CMake manages
+ORIXIN OS uses **CMake with Ninja** as its primary build system. CMake manages
 the freestanding x86-64 ELF kernel, the separately compiled PE/COFF UEFI
 bootloader, NASM assembly, diagnostics, ESP image creation, and QEMU/GDB
 workflows. Python host utilities and `mtools` keep ESP creation portable and
@@ -84,12 +84,12 @@ Generated build outputs should not be committed.
 
 ## ESP image creation
 
-`cmake --build build --target esp` invokes `scripts/origin.py esp`. The helper
+`cmake --build build --target esp` invokes `scripts/orixin.py esp`. The helper
 recreates a 64 MiB FAT32 image using `mformat`, creates the directory structure
 with `mmd`, and copies the bootloader and kernel with `mcopy`. It does not mount
 a loop device, assign a drive letter, or request administrator privileges.
 Install `mtools` and ensure `mformat`, `mmd`, and `mcopy` are available on
-`PATH`. Set `-DORIGIN_ESP_SIZE_MIB=96` at configure time to change the image size.
+`PATH`. Set `-DORIXIN_ESP_SIZE_MIB=96` at configure time to change the image size.
 
 ## Compiler configuration
 
@@ -100,8 +100,8 @@ MinGW-w64 GCC. Override tool paths at configure time:
 
 ```sh
 cmake -S . -B build -G Ninja \
-  -DORIGIN_BOOT_CC=/path/to/x86_64-w64-mingw32-gcc \
-  -DORIGIN_NASM=/path/to/nasm
+  -DORIXIN_BOOT_CC=/path/to/x86_64-w64-mingw32-gcc \
+  -DORIXIN_NASM=/path/to/nasm
 ```
 
 To select a different kernel compiler, configure a fresh build directory and
@@ -113,9 +113,9 @@ use an ELF-capable Clang toolchain and LLD.
 `cmake --build build --target run` builds the project, creates the ESP image,
 locates `qemu-system-x86_64`, discovers an OVMF code firmware image, and launches
 QEMU. `debug` adds QEMU's `-s -S` options so GDB can attach before the CPU
-starts. Set `ORIGIN_OVMF_CODE` at configure time or `OVMF_CODE` in the
+starts. Set `ORIXIN_OVMF_CODE` at configure time or `OVMF_CODE` in the
 environment if automatic firmware discovery does not find the code image.
-The QEMU executable can be overridden with `-DORIGIN_QEMU=/path/to/qemu`
+The QEMU executable can be overridden with `-DORIXIN_QEMU=/path/to/qemu`
 at configure time or with the `QEMU` environment variable.
 
 For example:

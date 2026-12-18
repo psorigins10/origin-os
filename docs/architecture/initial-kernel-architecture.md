@@ -1,12 +1,12 @@
-# ORIGIN OS — Initial Kernel & System Architecture
+# ORIXIN OS — Initial Kernel & System Architecture
 
 ## 1. What Are We Trying to Build?
 
-ORIGIN OS is an experimental operating system designed to explore a new approach to operating-system architecture.
+ORIXIN OS is an experimental operating system designed to explore a new approach to operating-system architecture.
 
 The project is not intended to reproduce Linux, Windows, or another existing operating system. Existing operating systems will be studied as references so that their design decisions, strengths, limitations, and trade-offs can be understood.
 
-The long-term goal of ORIGIN is to investigate whether an operating system can be designed from the beginning around:
+The long-term goal of ORIXIN is to investigate whether an operating system can be designed from the beginning around:
 
 * strong isolation and security
 * explicit capabilities
@@ -24,7 +24,7 @@ The architecture described in this document is an **initial hypothesis**, not a 
 
 # 2. Initial Architectural Direction
 
-ORIGIN OS will initially investigate a **hybrid kernel architecture**.
+ORIXIN OS will initially investigate a **hybrid kernel architecture**.
 
 The goal is to combine useful properties of monolithic and microkernel designs.
 
@@ -33,14 +33,14 @@ The kernel should contain the components that require privileged access and need
 Initial conceptual model:
 
 ```text
-                         ORIGIN OS
+                         ORIXIN OS
 
 ┌─────────────────────────────────────────────────────────┐
 │                         USER SPACE                       │
 │                                                         │
 │   Applications      Shell       System Services         │
 │                                                         │
-│                         ORIGIN AI                       │
+│                         ORIXIN AI                       │
 │                  (future subsystem)                     │
 └────────────────────────────┬────────────────────────────┘
                              │
@@ -76,7 +76,7 @@ This diagram represents the **initial direction**, not the final implementation.
 
 # 3. What Is the Kernel?
 
-The ORIGIN kernel is the privileged core of the operating system.
+The ORIXIN kernel is the privileged core of the operating system.
 
 Its primary responsibility is to provide safe, predictable, and controlled access to the computer's hardware and fundamental resources.
 
@@ -121,7 +121,7 @@ Kernel primitives
 Hardware
 ```
 
-This separation is fundamental to the ORIGIN architecture.
+This separation is fundamental to the ORIXIN architecture.
 
 ---
 
@@ -146,7 +146,7 @@ The scheduler will determine which execution context receives CPU time.
 
 Initial research questions:
 
-* What scheduling model should ORIGIN use?
+* What scheduling model should ORIXIN use?
 * Should scheduling be priority-based, fair, deadline-oriented, or adaptive?
 * Can system-level resource information improve scheduling decisions?
 * How should future AI/system-management components interact with scheduling?
@@ -188,7 +188,7 @@ Future research may investigate whether memory information can be represented in
 
 # 6. Processes and Execution
 
-ORIGIN will eventually provide process and thread abstractions.
+ORIXIN will eventually provide process and thread abstractions.
 
 A process should represent an isolated execution environment containing resources such as:
 
@@ -219,7 +219,7 @@ The exact process model will be determined through experimentation.
 
 # 7. Inter-Process Communication
 
-IPC will be an important part of the ORIGIN architecture.
+IPC will be an important part of the ORIXIN architecture.
 
 Processes and system services should communicate through explicit mechanisms rather than relying on unrestricted shared access.
 
@@ -231,7 +231,7 @@ Possible mechanisms to investigate include:
 * event mechanisms
 * capability transfer
 
-IPC is particularly important because the future ORIGIN architecture may contain many independent system services.
+IPC is particularly important because the future ORIXIN architecture may contain many independent system services.
 
 Conceptually:
 
@@ -251,7 +251,7 @@ Kernel
 
 # 8. Capability-Based Security
 
-One of the major architectural directions of ORIGIN is capability-oriented security.
+One of the major architectural directions of ORIXIN is capability-oriented security.
 
 Instead of assuming that a process should have unrestricted access to system resources, access should be explicitly granted.
 
@@ -317,7 +317,7 @@ The driver architecture should be designed so that hardware-specific code does n
 
 # 10. Filesystem
 
-ORIGIN will eventually require a filesystem abstraction.
+ORIXIN will eventually require a filesystem abstraction.
 
 The first filesystem does not need to be sophisticated.
 
@@ -340,7 +340,7 @@ Later research may investigate whether the filesystem should expose richer struc
 
 User-space programs cannot directly execute arbitrary privileged kernel operations.
 
-ORIGIN will therefore require a controlled kernel interface.
+ORIXIN will therefore require a controlled kernel interface.
 
 Conceptually:
 
@@ -380,7 +380,7 @@ The exact API will be designed after the initial kernel architecture is better u
 
 Not every operating-system feature needs to live directly inside the kernel.
 
-ORIGIN will investigate moving higher-level functionality into system services.
+ORIXIN will investigate moving higher-level functionality into system services.
 
 Possible services include:
 
@@ -419,7 +419,7 @@ The exact placement of each service will be decided through experimentation.
 
 A major long-term research direction is to make the state of the operating system understandable in a structured form.
 
-Instead of the system being represented only through scattered files, logs, processes, and command outputs, ORIGIN may eventually maintain structured relationships between resources.
+Instead of the system being represented only through scattered files, logs, processes, and command outputs, ORIXIN may eventually maintain structured relationships between resources.
 
 For example:
 
@@ -454,7 +454,7 @@ This is a research hypothesis rather than a final design.
 
 ---
 
-# 14. Future ORIGIN AI
+# 14. Future ORIXIN AI
 
 The AI system is **not part of the first kernel implementation**.
 
@@ -469,7 +469,7 @@ Human
   ↓
 Intent
   ↓
-ORIGIN AI
+ORIXIN AI
   ↓
 Reason / Plan
   ↓
@@ -573,7 +573,7 @@ The exact risk model is a future research topic.
 
 # 16. Transactional System Changes
 
-A future ORIGIN system-management layer may investigate transactional changes.
+A future ORIXIN system-management layer may investigate transactional changes.
 
 Instead of:
 
@@ -670,7 +670,7 @@ The repository structure should follow the actual design rather than imitate ano
 
 # 18. First Implementation Milestones
 
-ORIGIN should not attempt to build a complete operating system immediately.
+ORIXIN should not attempt to build a complete operating system immediately.
 
 The first milestones should be small and testable.
 
@@ -681,9 +681,9 @@ Goal:
 ```text
 QEMU
   ↓
-ORIGIN boot code
+ORIXIN boot code
   ↓
-ORIGIN kernel
+ORIXIN kernel
 ```
 
 The kernel should successfully start.
@@ -711,7 +711,7 @@ Implement a minimal debugging/output mechanism.
 For example:
 
 ```text
-ORIGIN OS
+ORIXIN OS
 Kernel starting...
 CPU initialized
 Memory initialized
@@ -772,7 +772,7 @@ Begin implementing the security/authority model.
 Boot a minimal user-space program.
 
 ```text
-ORIGIN Kernel
+ORIXIN Kernel
       ↓
 User Process
       ↓
@@ -789,15 +789,15 @@ Move selected higher-level functionality out of the kernel.
 
 ### Milestone 12 — AI Research Layer
 
-Only after the underlying OS primitives are sufficiently mature should the ORIGIN AI system begin implementation.
+Only after the underlying OS primitives are sufficiently mature should the ORIXIN AI system begin implementation.
 
 ---
 
-# 19. What Makes ORIGIN Different?
+# 19. What Makes ORIXIN Different?
 
 The project is not claiming that these ideas are automatically novel.
 
-Instead, ORIGIN will investigate whether combining them into a coherent operating-system architecture produces useful properties.
+Instead, ORIXIN will investigate whether combining them into a coherent operating-system architecture produces useful properties.
 
 The central research direction is:
 
@@ -819,7 +819,7 @@ Operating System
 Hardware
 ```
 
-ORIGIN investigates:
+ORIXIN investigates:
 
 ```text
 Human
@@ -845,7 +845,7 @@ The goal is to investigate whether the operating system itself can provide abstr
 
 # 20. Design Principles
 
-The initial ORIGIN architecture will follow these principles.
+The initial ORIXIN architecture will follow these principles.
 
 ### Principle 1 — Research Before Implementation
 
@@ -873,7 +873,7 @@ Linux, Windows, BSD, QNX, seL4, Fuchsia, and other operating systems should be s
 
 ### Principle 7 — Architecture Can Change
 
-If experiments demonstrate that an architectural decision is wrong, ORIGIN should change it.
+If experiments demonstrate that an architectural decision is wrong, ORIXIN should change it.
 
 ### Principle 8 — AI Is a System Component, Not the Kernel
 
@@ -885,20 +885,20 @@ Security should not be added at the end of development.
 
 ### Principle 10 — Understand Every Layer
 
-ORIGIN exists partly as a learning and research project. Important components should be understood rather than treated as magic dependencies.
+ORIXIN exists partly as a learning and research project. Important components should be understood rather than treated as magic dependencies.
 
 ---
 
 # 21. Current Status
 
-At the beginning of development, ORIGIN OS is **not a complete operating system**.
+At the beginning of development, ORIXIN OS is **not a complete operating system**.
 
 The project is currently in the research and architecture-definition phase.
 
 The immediate objective is to:
 
 1. Research existing operating-system architectures.
-2. Define ORIGIN's architectural principles.
+2. Define ORIXIN's architectural principles.
 3. Build a minimal bootable kernel.
 4. Establish CPU and memory management.
 5. Develop execution and IPC primitives.
@@ -913,7 +913,7 @@ The architecture should emerge from this process rather than being completely pr
 
 # 22. Long-Term Vision
 
-The long-term vision for ORIGIN OS is an operating system where:
+The long-term vision for ORIXIN OS is an operating system where:
 
 ```text
 Hardware
@@ -940,7 +940,7 @@ For example:
 
         ↓
 
-ORIGIN AI
+ORIXIN AI
 
         ↓
 
@@ -989,7 +989,7 @@ This represents the **long-term research vision**, not a promise that every comp
 
 > An operating system designed from the beginning around explicit capabilities, structured system state, strong isolation, reliable system primitives, and intelligent system management may enable forms of safe and explainable automation that are difficult to achieve by simply adding an AI assistant to an existing operating system.
 
-ORIGIN OS will attempt to test this hypothesis through implementation and experimentation.
+ORIXIN OS will attempt to test this hypothesis through implementation and experimentation.
 
 The architecture is therefore not the final answer.
 

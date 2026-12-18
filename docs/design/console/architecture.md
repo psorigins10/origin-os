@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-The ORIGIN OS console subsystem provides kernel-level text output on the
+The ORIXIN OS console subsystem provides kernel-level text output on the
 framebuffer.
 
 The console subsystem is implemented as a layer between the kernel message
@@ -30,7 +30,7 @@ The console output system is divided into three layers.
 
 Location:
 
-    include/origin/printk/printk.h
+    include/orixin/printk/printk.h
     kernel/printk/printk.c
 
 The printk layer provides the kernel-facing message output interface.
@@ -41,10 +41,10 @@ Implemented interfaces:
 
     void printk_color(
         const char *message,
-        origin_color_t color
+        orixin_color_t color
     );
 
-`printk()` outputs messages using `ORIGIN_COLOR_WHITE`.
+`printk()` outputs messages using `ORIXIN_COLOR_WHITE`.
 
 `printk_color()` accepts a logical console color and forwards the message
 to the console subsystem.
@@ -54,7 +54,7 @@ to the console subsystem.
 
 Location:
 
-    include/origin/console/console.h
+    include/orixin/console/console.h
     kernel/console/console.c
 
 The console layer provides text-oriented output management.
@@ -81,7 +81,7 @@ Implemented interfaces:
 
     void console_writeLine(
         const char *string,
-        origin_color_t color
+        orixin_color_t color
     );
 
     void console_headLine(
@@ -89,7 +89,7 @@ Implemented interfaces:
         uint32_t x,
         uint32_t y,
         uint32_t scale,
-        origin_color_t color
+        orixin_color_t color
     );
 
     void console_clear(void);
@@ -99,7 +99,7 @@ Implemented interfaces:
 
 Location:
 
-    include/origin/video/framebuffer.h
+    include/orixin/video/framebuffer.h
     kernel/video/framebuffer.c
 
 The framebuffer layer provides the low-level drawing interface used by the
@@ -110,7 +110,7 @@ pixel-level rendering.
 
 Implemented interfaces include:
 
-    void framebuffer_init(ORIGIN_BOOT_INFO *boot_info);
+    void framebuffer_init(ORIXIN_BOOT_INFO *boot_info);
 
     void framebuffer_clear(uint32_t color);
 
@@ -230,14 +230,14 @@ vertical area occupied by the heading.
 
 The console API uses the logical color type:
 
-    origin_color_t
+    orixin_color_t
 
 Framebuffer drawing functions operate on raw `uint32_t` framebuffer colors.
 
 Color conversion is performed before entering the framebuffer rendering
 layer:
 
-    origin_color_t
+    orixin_color_t
         |
         v
     framebuffer_color_value()
@@ -253,12 +253,12 @@ The framebuffer layer does not perform logical color conversion.
 
 ## 7. Framebuffer Access
 
-The framebuffer is initialized using `ORIGIN_BOOT_INFO` provided by the
+The framebuffer is initialized using `ORIXIN_BOOT_INFO` provided by the
 bootloader.
 
 The framebuffer implementation stores this information internally:
 
-    static ORIGIN_BOOT_INFO *g_fb;
+    static ORIXIN_BOOT_INFO *g_fb;
 
 Pixel writes are performed using:
 
@@ -278,7 +278,7 @@ Out-of-range pixel coordinates are ignored.
 
 `console_clear()` performs two operations:
 
-1. Clears the framebuffer using `ORIGIN_COLOR_BLACK`.
+1. Clears the framebuffer using `ORIXIN_COLOR_BLACK`.
 2. Resets the console cursor.
 
 After clearing:

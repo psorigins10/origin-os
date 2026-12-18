@@ -15,7 +15,7 @@ subsystem.
 
 Normal console text uses the 8x16 font stored in:
 
-    include/origin/video/font8x16.h
+    include/orixin/video/font8x16.h
 
 A character is represented as 16 rows of 8 bits.
 
@@ -108,7 +108,7 @@ framebuffer subsystem operates using pixel coordinates.
 
 Headings use the scalable 8x8 font stored in:
 
-    include/origin/video/font8x8.h
+    include/orixin/video/font8x8.h
 
 The base glyph dimensions are:
 
@@ -227,7 +227,7 @@ Scalable heading:
 
 The console API uses the logical color type:
 
-    origin_color_t
+    orixin_color_t
 
 Before a color reaches the framebuffer rendering functions, it is
 converted to a raw framebuffer color value using:
@@ -276,12 +276,12 @@ The current rendering implementation has the following limitations:
 
 Font data:
 
-    include/origin/video/font8x16.h
-    include/origin/video/font8x8.h
+    include/orixin/video/font8x16.h
+    include/orixin/video/font8x8.h
 
 Framebuffer interface:
 
-    include/origin/video/framebuffer.h
+    include/orixin/video/framebuffer.h
 
 Framebuffer implementation:
 
@@ -289,7 +289,7 @@ Framebuffer implementation:
 
 Console interface:
 
-    include/origin/console/console.h
+    include/orixin/console/console.h
 
 Console implementation:
 

@@ -5,7 +5,7 @@
 Public interface:
 
 ```c
-#include "origin/drivers/serial/serial.h"
+#include "orixin/drivers/serial/serial.h"
 ```
 
 ## 2. Functions
@@ -72,7 +72,7 @@ Transmits a null-terminated string through COM1 by repeatedly calling `serial_wr
 ```c
 serial_init();
 
-serial_write("ORIGIN OS: serial initialized\n");
+serial_write("ORIXIN OS: serial initialized\n");
 serial_write_char('A');
 ```
 

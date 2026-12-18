@@ -1,12 +1,12 @@
-# OSFDS (ORIGIN Scheduling Fairness and Dynamic Scheduling)
+# OSFDS (ORIXIN Scheduling Fairness and Dynamic Scheduling)
 
-**ORIGIN Adaptive Scheduling Architecture**
+**ORIXIN Adaptive Scheduling Architecture**
 
 ## Status
 
 **Research / Proposed Architecture**
 
-OSFDS is the current proposed scheduling architecture for ORIGIN OS.
+OSFDS is the current proposed scheduling architecture for ORIXIN OS.
 
 It is designed to investigate whether a scheduler can adapt its scheduling behavior according to runtime system conditions rather than relying on a single fixed scheduling policy.
 

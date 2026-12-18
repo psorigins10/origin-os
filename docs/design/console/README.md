@@ -1,6 +1,6 @@
 # Console
 
-The ORIGIN OS console subsystem provides early kernel text output
+The ORIXIN OS console subsystem provides early kernel text output
 through the framebuffer.
 
 The current console is intended for kernel initialization messages,
@@ -33,7 +33,7 @@ The framebuffer owns pixel-level rendering and framebuffer access.
 
 Header:
 
-    include/origin/console/console.h
+    include/orixin/console/console.h
 
 Implementation:
 
@@ -51,7 +51,7 @@ Provides:
 
 Header:
 
-    include/origin/video/framebuffer.h
+    include/orixin/video/framebuffer.h
 
 Implementation:
 
@@ -65,7 +65,7 @@ rendering, string rendering, and framebuffer clearing.
 
 Header:
 
-    include/origin/printk/printk.h
+    include/orixin/printk/printk.h
 
 Implementation:
 
@@ -85,20 +85,20 @@ Provides:
 
 Fixed-size terminal font:
 
-    include/origin/video/font8x16.h
+    include/orixin/video/font8x16.h
 
 Scalable heading font:
 
-    include/origin/video/font8x8.h
+    include/orixin/video/font8x8.h
 
 
 ### Colors
 
 Header:
 
-    include/origin/video/color/framebuffer_color.h
+    include/orixin/video/color/framebuffer_color.h
 
-Provides the logical `origin_color_t` color type and conversion to
+Provides the logical `orixin_color_t` color type and conversion to
 framebuffer color values.
 
 
@@ -203,8 +203,8 @@ effects.
 
 The console implementation is located in:
 
-    include/origin/console/
-    include/origin/video/
+    include/orixin/console/
+    include/orixin/video/
     kernel/console/
     kernel/video/
     kernel/printk/

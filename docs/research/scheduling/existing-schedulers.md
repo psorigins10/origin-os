@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document records existing CPU scheduling approaches relevant to ORIGIN OS research.
+This document records existing CPU scheduling approaches relevant to ORIXIN OS research.
 
 ## Round Robin
 
@@ -66,11 +66,11 @@ Windows can temporarily adjust thread priorities in response to certain events, 
 
 Windows also includes scheduling behavior for heterogeneous processors.
 
-## Relevance to ORIGIN
+## Relevance to ORIXIN
 
 Existing schedulers demonstrate that scheduling decisions can use more information than simply selecting the next thread from a fixed queue.
 
-Relevant areas for ORIGIN research include:
+Relevant areas for ORIXIN research include:
 
 * Fairness
 * Time sharing
@@ -80,7 +80,7 @@ Relevant areas for ORIGIN research include:
 * CPU capacity
 * Runtime workload behavior
 
-These mechanisms provide reference points for investigating adaptive scheduling in ORIGIN OS.
+These mechanisms provide reference points for investigating adaptive scheduling in ORIXIN OS.
 
 ## References
 

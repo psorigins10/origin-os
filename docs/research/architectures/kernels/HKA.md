@@ -1,6 +1,6 @@
 # HKA: Heterogeneous Kernel Architecture
 
-**Part of:** ORIGIN OS
+**Part of:** ORIXIN OS
 **Goal:** Take the best ideas from existing kernel designs (monolithic, microkernel, exokernel, capability-based, language-based) and combine them in one coherent architecture.
 
 ---

@@ -9,7 +9,7 @@ The boot path currently follows this sequence:
 1. The UEFI bootloader opens `\\boot\\kernel.elf`, reads it into a temporary buffer, and calls `LoadKernel()`.
 2. The ELF loader validates basic ELF64/x86-64 properties, reserves the kernel's page-aligned physical range, copies each `PT_LOAD` segment to its physical destination, and zero-fills the remainder of each segment.
 3. The bootloader obtains the final UEFI memory map and calls `ExitBootServices()`. It retries if the memory-map key is rejected.
-4. The bootloader fills an `ORIGIN_BOOT_INFO` structure with the boot protocol version, boot mode, memory-map information, framebuffer properties, kernel placement, and ACPI/SMBIOS/firmware details.
+4. The bootloader fills an `ORIXIN_BOOT_INFO` structure with the boot protocol version, boot mode, memory-map information, framebuffer properties, kernel placement, and ACPI/SMBIOS/firmware details.
 5. The bootloader calls the ELF entry point through a function pointer declared with the System V ABI. The boot information pointer is therefore passed in `RDI`.
 6. `kernel_entry` disables maskable interrupts, establishes a bootstrap stack, clears `RBP`, and calls `kernel_main`.
 7. `kernel_main` initializes the framebuffer and console, checks the boot magic and protocol major version, displays a welcome/status message, initializes serial output, and halts.
@@ -41,7 +41,7 @@ If `kernel_main` returns, the assembly stub enters a `cli; hlt` loop.
 
 ## 4. Boot information contract
 
-The bootloader and kernel share `include/origin/boot/boot_info.h`, which describes protocol 0.2. The full field list, flags and compatibility rules are in the [boot protocol](../boot/architecture/boot-protocol.md). In short:
+The bootloader and kernel share `include/orixin/boot/boot_info.h`, which describes protocol 0.2. The full field list, flags and compatibility rules are in the [boot protocol](../boot/architecture/boot-protocol.md). In short:
 
 | Field group | Fields | Purpose |
 |---|---|---|
@@ -65,7 +65,7 @@ The checked-in implementation currently performs the following operations:
 1. Checks whether `BootInfo` is null and halts if it is.
 2. Calls `framebuffer_init(BootInfo)` and `console_init(BootInfo)`.
 3. Checks the boot magic value and protocol major version, displaying an error headline if either check fails.
-4. Clears the console and displays the ORIGIN OS welcome/status messages.
+4. Clears the console and displays the ORIXIN OS welcome/status messages.
 5. Initializes serial output and writes `READY to launch`.
 6. Enters a halt loop.
 
@@ -91,7 +91,7 @@ After `ExitBootServices()` succeeds, the bootloader must not call UEFI Boot Serv
 
 - UEFI bootloader loads an ELF64 x86-64 kernel.
 - Kernel ELF loadable segments are copied to their linked physical addresses, and zero-fill regions are cleared.
-- The bootloader passes a versioned `ORIGIN_BOOT_INFO` structure to the kernel.
+- The bootloader passes a versioned `ORIXIN_BOOT_INFO` structure to the kernel.
 - The assembly entry point establishes a bootstrap stack and calls C.
 - The kernel initializes framebuffer/console output, checks the boot identity/version, prints a ready message, and halts.
 

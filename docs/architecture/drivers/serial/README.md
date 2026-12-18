@@ -2,7 +2,7 @@
 
 ## Overview
 
-The ORIGIN OS serial driver provides polling-based serial transmission through the COM1 UART interface on x86-64 systems. It uses x86 port-mapped I/O to configure the UART and transmit characters.
+The ORIXIN OS serial driver provides polling-based serial transmission through the COM1 UART interface on x86-64 systems. It uses x86 port-mapped I/O to configure the UART and transmit characters.
 
 The driver currently supports initialization and transmission of null-terminated strings or individual characters. Serial output can be redirected to the host terminal when running under QEMU.
 
@@ -17,9 +17,9 @@ The driver currently supports initialization and transmission of null-terminated
 | File | Description |
 |---|---|
 | `drivers/serial/serial.c` | COM1 initialization and transmission |
-| `include/origin/drivers/serial/serial.h` | Public serial driver declarations |
+| `include/orixin/drivers/serial/serial.h` | Public serial driver declarations |
 | `arch/x86_64/drivers/port_io.asm` | x86 port I/O instruction implementations |
-| `include/origin/arch/x86_64/port_io.h` | Port I/O function declarations |
+| `include/orixin/arch/x86_64/port_io.h` | Port I/O function declarations |
 
 ## Configuration
 

@@ -1,8 +1,8 @@
 # Boot Process
 
-ORIGIN currently boots through a UEFI firmware environment. The bootloader
+ORIXIN currently boots through a UEFI firmware environment. The bootloader
 is a UEFI PE/COFF application that prepares the kernel execution environment,
-terminates UEFI Boot Services, and transfers control to the ORIGIN kernel.
+terminates UEFI Boot Services, and transfers control to the ORIXIN kernel.
 
 ## Boot Image
 
@@ -40,8 +40,8 @@ The bootloader receives:
 The System Table provides access to the UEFI interfaces required during the
 boot phase.
 
-## ORIGIN BOOT ARCHITECTURE
-![ORIGIN Boot](ORIGIN-Boot-Arch.png)
+## ORIXIN BOOT ARCHITECTURE
+![ORIXIN Boot](ORIXIN-Boot-Arch.png)
 
 ## Current Boot Flow
 
@@ -90,7 +90,7 @@ efi_main()
       │
       ├── Initial memory map
       │
-      ├── ORIGIN_BOOT_INFO          (mode, firmware, ACPI, SMBIOS, ...)
+      ├── ORIXIN_BOOT_INFO          (mode, firmware, ACPI, SMBIOS, ...)
       │
       ├── Final memory map
       │
@@ -124,17 +124,17 @@ The kernel image is then opened through the UEFI File Protocol at:
 ```
 
 The kernel is read into a UEFI-allocated buffer before being processed by the
-ORIGIN ELF loader.
+ORIXIN ELF loader.
 
 ## Kernel ELF Loading
 
-The ORIGIN bootloader loads the kernel as an ELF64 image.
+The ORIXIN bootloader loads the kernel as an ELF64 image.
 
 The ELF loader validates and processes the kernel image and provides its
 entry point to the bootloader.
 
 The kernel is not started through UEFI's image-loading interface. The
-bootloader loads the ORIGIN kernel directly and transfers control to its ELF
+bootloader loads the ORIXIN kernel directly and transfers control to its ELF
 entry point after the UEFI boot environment has been terminated.
 
 The kernel is linked with:
@@ -154,7 +154,7 @@ kernel_entry
 The bootloader locates the UEFI Graphics Output Protocol and obtains the
 active framebuffer information.
 
-The following values are recorded in `ORIGIN_BOOT_INFO`:
+The following values are recorded in `ORIXIN_BOOT_INFO`:
 
 ```text
 Framebuffer base
@@ -188,7 +188,7 @@ See:
 Before leaving the UEFI environment, the bootloader constructs:
 
 ```c
-ORIGIN_BOOT_INFO
+ORIXIN_BOOT_INFO
 ```
 
 The structure (protocol 0.2) contains:
@@ -292,7 +292,7 @@ The bootstrap stack is reserved by the kernel entry assembly and is 16 KiB in
 size.
 
 The kernel entry point preserves the incoming `RDI` register value so that
-the `ORIGIN_BOOT_INFO *` argument remains available to `kernel_main` under
+the `ORIXIN_BOOT_INFO *` argument remains available to `kernel_main` under
 the System V AMD64 calling convention.
 
 ## ABI Boundary
@@ -309,7 +309,7 @@ declared with:
 __attribute__((sysv_abi))
 ```
 
-This ensures that the `ORIGIN_BOOT_INFO *` argument is passed in `RDI` when
+This ensures that the `ORIXIN_BOOT_INFO *` argument is passed in `RDI` when
 the bootloader enters the kernel.
 
 The kernel entry assembly does not move the argument from `RCX` to `RDI`.
@@ -323,13 +323,13 @@ UEFI Boot Services
        │
        │ ExitBootServices()
        ▼
-ORIGIN kernel environment
+ORIXIN kernel environment
        │
        ▼
 kernel_entry
        │
        ▼
-kernel_main(ORIGIN_BOOT_INFO *)
+kernel_main(ORIXIN_BOOT_INFO *)
 ```
 
 The kernel receives the prepared boot information rather than the UEFI
@@ -338,13 +338,13 @@ System Table or Boot Services table.
 ## Current Kernel Initialization
 
 The current kernel consumes the framebuffer information from
-`ORIGIN_BOOT_INFO`.
+`ORIXIN_BOOT_INFO`.
 
 It:
 
 1. Stores the boot information pointer.
 2. Clears the framebuffer.
-3. Renders the initial ORIGIN OS text.
+3. Renders the initial ORIXIN OS text.
 4. Enters a halt loop.
 
 The memory-map fields are currently passed to the kernel but are not yet
@@ -358,7 +358,7 @@ The boot process has a strict ownership boundary at successful
 ```text
 Before ExitBootServices()
 ────────────────────────────────
-UEFI firmware + ORIGIN bootloader
+UEFI firmware + ORIXIN bootloader
 
 - UEFI protocols
 - Boot Services
@@ -371,12 +371,12 @@ UEFI firmware + ORIGIN bootloader
 
 After ExitBootServices()
 ────────────────────────────────
-ORIGIN kernel
+ORIXIN kernel
 
 - No UEFI Boot Services
 - No UEFI filesystem access
 - No UEFI console output
-- Uses ORIGIN_BOOT_INFO
+- Uses ORIXIN_BOOT_INFO
 - Executes from kernel entry point
 ```
 

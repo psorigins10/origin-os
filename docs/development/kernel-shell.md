@@ -1,6 +1,6 @@
 # Kernel shell and log commands
 
-When the kernel boots it shows an `origin>` prompt. Type on a keyboard
+When the kernel boots it shows an `orixin>` prompt. Type on a keyboard
 that is supported by the active input driver. Nothing noisy is printed at boot: every kernel log line is
 **recorded** per component and you ask to see it when you need it.
 
@@ -38,13 +38,13 @@ noisier lines, and `-n <count>` prints only the newest lines.
 ## Examples
 
 ```text
-origin> log list
-origin> log show memory --serial            # memory map in your terminal
-origin> log show memory --both --level info   # totals on both outputs
-origin> log show mouse -n 20 --display
-origin> log watch mouse --serial            # live mouse events in the terminal
-origin> log unwatch
-origin> log
+orixin> log list
+orixin> log show memory --serial            # memory map in your terminal
+orixin> log show memory --both --level info   # totals on both outputs
+orixin> log show mouse -n 20 --display
+orixin> log watch mouse --serial            # live mouse events in the terminal
+orixin> log unwatch
+orixin> log
 log> show keyboard --serial
 log> exit
 ```
@@ -60,7 +60,7 @@ COM1 to the launching terminal (`-serial stdio`).
 ## Writing logs in kernel code
 
 ```c
-#include "origin/log/log.h"
+#include "orixin/log/log.h"
 
 KLOG_INFO(MM, "usable memory: %lu MiB", (unsigned long)mib);
 KLOG_DEBUG(MOUSE, "wheel up by %d", n);
@@ -72,8 +72,8 @@ KLOG_TRACE(KBD, "raw scancode 0x%02x", (unsigned)byte);
 VIDEO CONSOLE SERIAL`. Formats: `%c %s %d %i %u %x %X %o %p %%`, flags `0`
 and `-`, a width, and `l`, `ll`, `z`.
 
-To add a component: add it to `origin_log_channel_t` in
-`include/origin/log/log.h` and to the `info[]` table in `kernel/log/log.c`.
+To add a component: add it to `orixin_log_channel_t` in
+`include/orixin/log/log.h` and to the `info[]` table in `kernel/log/log.c`.
 
 Logging is safe in interrupt handlers: it only copies a line into the
 component's ring buffer. Writing to the screen or serial port happens

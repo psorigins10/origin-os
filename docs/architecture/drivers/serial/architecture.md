@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-The ORIGIN OS serial driver provides serial communication through the COM1 UART interface on x86-64 systems. It enables the kernel to transmit diagnostic messages to a serial terminal, including the host terminal when running under QEMU.
+The ORIXIN OS serial driver provides serial communication through the COM1 UART interface on x86-64 systems. It enables the kernel to transmit diagnostic messages to a serial terminal, including the host terminal when running under QEMU.
 
 The driver uses x86 port-mapped I/O to configure the UART and transmit data.
 
@@ -47,9 +47,9 @@ COM1 is the conventional first serial port, using the base I/O address `0x3F8`. 
 | File | Responsibility |
 |---|---|
 | `drivers/serial/serial.c` | UART initialization and serial transmission |
-| `include/origin/drivers/serial/serial.h` | Public serial driver interface |
+| `include/orixin/drivers/serial/serial.h` | Public serial driver interface |
 | `arch/x86_64/drivers/port_io.asm` | Assembly implementation of port I/O operations |
-| `include/origin/arch/x86_64/port_io.h` | Declarations for port I/O functions |
+| `include/orixin/arch/x86_64/port_io.h` | Declarations for port I/O functions |
 
 ## 4. UART Initialization
 

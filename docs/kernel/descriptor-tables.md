@@ -1,6 +1,6 @@
 # x86-64 Descriptor Tables: GDT, TSS, and IDT
 
-This page explains how ORIGIN OS currently configures the Global Descriptor Table (GDT), Task State Segment (TSS), and Interrupt Descriptor Table (IDT).
+This page explains how ORIXIN OS currently configures the Global Descriptor Table (GDT), Task State Segment (TSS), and Interrupt Descriptor Table (IDT).
 
 ## 1. Global Descriptor Table (GDT)
 
@@ -25,18 +25,18 @@ The assembly implementation of `gdt_load` is responsible for any required segmen
 
 ## 2. Task State Segment (TSS)
 
-The packed `ORIGIN_TSS` structure follows the 104-byte 64-bit TSS layout defined by the architecture. It contains:
+The packed `ORIXIN_TSS` structure follows the 104-byte 64-bit TSS layout defined by the architecture. It contains:
 
 - `rsp0`–`rsp2`: stack pointers used for privilege-level transitions.
 - `ist1`–`ist7`: Interrupt Stack Table stack pointers.
 - Reserved fields that must remain at their defined offsets.
 - `iomap_base`: offset of the optional I/O permission bitmap.
 
-The current initialization zeroes the TSS and sets `iomap_base` to `sizeof(ORIGIN_TSS)`. No I/O permission bitmap is included in the structure.
+The current initialization zeroes the TSS and sets `iomap_base` to `sizeof(ORIXIN_TSS)`. No I/O permission bitmap is included in the structure.
 
 ### Double-fault stack
 
-ORIGIN OS reserves a 16 KiB stack for double-fault handling and stores its top address in `tss.ist1`. The CPU grows the stack downward, so IST1 must point to the end of the reserved buffer, not its beginning.
+ORIXIN OS reserves a 16 KiB stack for double-fault handling and stores its top address in `tss.ist1`. The CPU grows the stack downward, so IST1 must point to the end of the reserved buffer, not its beginning.
 
 The IDT entry for vector 8 selects IST index 1. This lets the processor switch to the dedicated stack when entering the double-fault handler, provided the TSS is loaded and the stack is valid.
 

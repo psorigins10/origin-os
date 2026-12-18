@@ -17,7 +17,7 @@ cmake --build build --target run
 
 The build compiles the serial driver, assembles the x86 port I/O routines, links the kernel, and prepares the bootable image.
 
-The CMake `run` target launches QEMU through the portable helper in `scripts/origin.py`.
+The CMake `run` target launches QEMU through the portable helper in `scripts/orixin.py`.
 
 The QEMU command must include:
 
@@ -31,14 +31,14 @@ Temporarily add the following code to the kernel initialization path after boot 
 
 ```c
 serial_init();
-serial_write("ORIGIN SERIAL TEST\n");
+serial_write("ORIXIN SERIAL TEST\n");
 serial_write_char('A');
 ```
 
 Ensure the serial header is included:
 
 ```c
-#include "origin/drivers/serial/serial.h"
+#include "orixin/drivers/serial/serial.h"
 ```
 
 Rebuild and launch the system:
@@ -53,7 +53,7 @@ cmake --build build --target run
 The terminal running QEMU should display:
 
 ```text
-ORIGIN SERIAL TEST
+ORIXIN SERIAL TEST
 A
 ```
 
@@ -85,7 +85,7 @@ A `T` symbol type indicates that the symbol is defined in the executable's text 
 |---|---|
 | No serial output | Confirm `-serial stdio` is present in the QEMU command |
 | Output is missing or incomplete | Confirm `serial_init()` executes before transmission |
-| Serial symbols are absent | Verify the source files are listed in `ORIGIN_KERNEL_C_SOURCES` in `CMakeLists.txt` and linked into the kernel |
+| Serial symbols are absent | Verify the source files are listed in `ORIXIN_KERNEL_C_SOURCES` in `CMakeLists.txt` and linked into the kernel |
 | Kernel does not boot | Inspect the build output and QEMU terminal for boot errors |
 | Output appears only in the host terminal | Expected behavior; serial output and framebuffer output are separate paths |
 

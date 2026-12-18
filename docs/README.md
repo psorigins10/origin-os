@@ -1,4 +1,4 @@
-# ORIGIN OS documentation
+# ORIXIN OS documentation
 
 This directory contains implementation notes, architecture records, boot
 instructions, design material, and research. Documents should identify whether

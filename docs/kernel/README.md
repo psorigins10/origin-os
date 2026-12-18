@@ -1,6 +1,6 @@
 # Kernel Documentation
 
-This section documents the kernel components that are currently present in ORIGIN OS. It is written for both developers working on the code and learners studying how a small x86-64 kernel is brought up.
+This section documents the kernel components that are currently present in ORIXIN OS. It is written for both developers working on the code and learners studying how a small x86-64 kernel is brought up.
 
 > **Scope:** These pages describe the implementation represented by the current source tree and the code reviewed during documentation work. A feature is not considered implemented merely because it appears in a design discussion.
 
@@ -8,7 +8,7 @@ This section documents the kernel components that are currently present in ORIGI
 
 The early kernel path currently has these responsibilities:
 
-1. The bootloader transfers control to the kernel entry point and supplies an `ORIGIN_BOOT_INFO` pointer.
+1. The bootloader transfers control to the kernel entry point and supplies an `ORIXIN_BOOT_INFO` pointer.
 2. The assembly entry code establishes a bootstrap stack, initializes the GDT/TSS, and calls `kernel_main`.
 3. Kernel initialization starts serial output and validates the boot information's pointer, magic value, and boot-protocol major version.
 4. The final UEFI memory map is validated and conventional RAM is added to the initial physical page allocator.

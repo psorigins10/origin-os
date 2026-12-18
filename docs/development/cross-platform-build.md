@@ -1,8 +1,8 @@
-# ORIGIN OS — Build System & Development Setup
+# ORIXIN OS — Build System & Development Setup
 
 > **Documentation notice:** This document is generated with the assistance of a Large Language Model (LLM). It may contain mistakes, outdated information, or incorrect commands. Always verify commands and package availability against official documentation when necessary.
 
-ORIGIN OS uses **CMake + Ninja** and Python host utilities to support Linux, native Windows 10/11, and Windows Subsystem for Linux (WSL2).
+ORIXIN OS uses **CMake + Ninja** and Python host utilities to support Linux, native Windows 10/11, and Windows Subsystem for Linux (WSL2).
 
 The build system produces the same target artifacts across all supported hosts:
 
@@ -102,7 +102,7 @@ Linux and WSL2 users can skip the native Windows instructions below.
 
 # 3. Native Windows 10/11 Setup
 
-Windows requires a little more preparation because ORIGIN OS uses different compilers and tools for its UEFI bootloader, kernel, disk image, and emulator.
+Windows requires a little more preparation because ORIXIN OS uses different compilers and tools for its UEFI bootloader, kernel, disk image, and emulator.
 
 The recommended setup uses:
 
@@ -185,7 +185,7 @@ These packages provide the tools required for compilation and EFI image creation
 
 ### Why are two compilers required?
 
-ORIGIN OS uses separate toolchains for its bootloader and kernel.
+ORIXIN OS uses separate toolchains for its bootloader and kernel.
 
 **UEFI bootloader:**
 
@@ -250,7 +250,7 @@ In Windows, this corresponds to:
 C:\msys64\ucrt64\bin\qemu-system-x86_64.exe
 ```
 
-If QEMU is installed but ORIGIN OS cannot locate it, configure its path:
+If QEMU is installed but ORIXIN OS cannot locate it, configure its path:
 
 ```bash
 export QEMU=/ucrt64/bin/qemu-system-x86_64.exe
@@ -272,7 +272,7 @@ These environment variables apply only to the current terminal session.
 
 QEMU alone cannot provide a complete UEFI boot environment.
 
-ORIGIN OS requires UEFI firmware to initialize the virtual machine and load `BOOTX64.EFI`.
+ORIXIN OS requires UEFI firmware to initialize the virtual machine and load `BOOTX64.EFI`.
 
 OVMF (Open Virtual Machine Firmware) provides this functionality.
 
@@ -371,7 +371,7 @@ Alternatively, pass the firmware path to CMake during configuration:
 ```bash
 cmake -S . -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Debug \
-    -DORIGIN_OVMF_CODE=/path/to/OVMF_CODE.fd
+    -DORIXIN_OVMF_CODE=/path/to/OVMF_CODE.fd
 ```
 
 Use the actual Windows or MSYS2 path.
@@ -393,7 +393,7 @@ The QEMU command typically uses separate pflash drives for CODE and VARS.
 
 A writable copy of the VARS image should be used rather than modifying the original firmware distribution file.
 
-If the ORIGIN OS launcher currently supports only `OVMF_CODE`, it should be extended to support `OVMF_VARS` as well.
+If the ORIXIN OS launcher currently supports only `OVMF_CODE`, it should be extended to support `OVMF_VARS` as well.
 
 Do not pass a VARS image as the CODE image.
 
@@ -445,14 +445,14 @@ If these commands work, the basic development environment is ready.
 
 ---
 
-# 6. Configure and Build ORIGIN OS on Windows
+# 6. Configure and Build ORIXIN OS on Windows
 
 Open MSYS2 UCRT64 and navigate to the repository.
 
 For example:
 
 ```bash
-cd /c/PSOrigins/Projects/origin-os
+cd /c/PSOrixins/Projects/ORIXIN-OS
 ```
 
 Configure the project:
@@ -483,7 +483,7 @@ If the MinGW compiler has a non-standard executable name or path, specify it:
 ```bash
 cmake -S . -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Debug \
-    -DORIGIN_BOOT_CC=/ucrt64/bin/x86_64-w64-mingw32-gcc.exe
+    -DORIXIN_BOOT_CC=/ucrt64/bin/x86_64-w64-mingw32-gcc.exe
 ```
 
 If you change compiler configuration after the initial CMake configuration, consider using a fresh build directory to avoid cached compiler settings.
@@ -511,7 +511,7 @@ If you change compiler configuration after the initial CMake configuration, cons
 
 # 8. EFI System Partition Creation
 
-ORIGIN OS uses `mtools` to create the FAT32 EFI System Partition image.
+ORIXIN OS uses `mtools` to create the FAT32 EFI System Partition image.
 
 This approach avoids:
 
@@ -549,14 +549,14 @@ To change the image size:
 
 ```bash
 cmake -S . -B build \
-    -DORIGIN_ESP_SIZE_MIB=96
+    -DORIXIN_ESP_SIZE_MIB=96
 ```
 
 Rebuild after changing the configuration.
 
 ---
 
-# 9. Launch ORIGIN OS in QEMU
+# 9. Launch ORIXIN OS in QEMU
 
 After the build completes, configure the firmware if automatic detection does not work.
 
@@ -594,7 +594,7 @@ If everything works, QEMU should launch and begin the UEFI boot process.
 
 # 10. Windows Troubleshooting Guide
 
-This section covers common problems encountered while setting up and running ORIGIN OS on Windows.
+This section covers common problems encountered while setting up and running ORIXIN OS on Windows.
 
 ## 10.1 QEMU is not recognized
 
@@ -645,7 +645,7 @@ $env:QEMU = "C:\msys64\ucrt64\bin\qemu-system-x86_64.exe"
 **Error:**
 
 ```text
-origin: error: Could not locate OVMF firmware.
+orixin: error: Could not locate OVMF firmware.
 
 Set OVMF_CODE to the full path of your OVMF_CODE firmware file.
 ```
@@ -718,7 +718,7 @@ Try configuring explicitly:
 ```powershell
 cmake -S . -B build -G Ninja `
     -DCMAKE_BUILD_TYPE=Debug `
-    -DORIGIN_OVMF_CODE="$env:OVMF_CODE"
+    -DORIXIN_OVMF_CODE="$env:OVMF_CODE"
 ```
 
 Then:
@@ -950,9 +950,9 @@ On Windows, perform these commands from MSYS2 UCRT64.
 
 ---
 
-# 11. Debugging ORIGIN OS
+# 11. Debugging ORIXIN OS
 
-ORIGIN OS supports QEMU-based kernel debugging.
+ORIXIN OS supports QEMU-based kernel debugging.
 
 Launch QEMU paused:
 
@@ -1009,7 +1009,7 @@ sudo apt install \
 Keep the repository inside the Linux filesystem:
 
 ```text
-~/src/origin-os
+~/src/ORIXIN-OS
 ```
 
 This provides more predictable permissions and better filesystem performance than building directly inside `/mnt/c`.

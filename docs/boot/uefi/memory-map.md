@@ -3,8 +3,8 @@
 The UEFI memory map describes the physical memory regions reported by
 firmware during the UEFI boot phase.
 
-ORIGIN uses the memory map for boot-time memory information and passes the
-final map to the kernel as part of `ORIGIN_BOOT_INFO`.
+ORIXIN uses the memory map for boot-time memory information and passes the
+final map to the kernel as part of `ORIXIN_BOOT_INFO`.
 
 ## EFI_MEMORY_DESCRIPTOR
 
@@ -133,7 +133,7 @@ Other failure statuses are treated as fatal during the current boot flow.
 ## Memory Map Passed to the Kernel
 
 After `ExitBootServices()` succeeds, the final memory map is stored in
-`ORIGIN_BOOT_INFO`:
+`ORIXIN_BOOT_INFO`:
 
 ```c
 BootInfo->memory_map =

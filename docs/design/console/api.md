@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-This document defines the public API provided by the ORIGIN OS console
+This document defines the public API provided by the ORIXIN OS console
 subsystem.
 
 Public console interface:
@@ -14,7 +14,7 @@ Public console interface:
 
 Header:
 
-    include/origin/console/console.h
+    include/orixin/console/console.h
 
 
 ## 2. `console_init()`
@@ -53,7 +53,7 @@ Resets the internal console cursor position.
 
     void console_writeLine(
         const char *string,
-        origin_color_t color
+        orixin_color_t color
     );
 
 ### Description
@@ -74,7 +74,7 @@ operation.
 
 `color`
 
-Logical console color represented by `origin_color_t`.
+Logical console color represented by `orixin_color_t`.
 
 The logical color is converted to a framebuffer color before rendering.
 
@@ -125,7 +125,7 @@ or vertical scrolling.
         uint32_t x,
         uint32_t y,
         uint32_t scale,
-        origin_color_t color
+        orixin_color_t color
     );
 
 ### Description
@@ -160,7 +160,7 @@ A scale value of zero causes the function to return without rendering.
 
 `color`
 
-Logical console color represented by `origin_color_t`.
+Logical console color represented by `orixin_color_t`.
 
 The logical color is converted to a framebuffer color before rendering.
 
@@ -229,11 +229,11 @@ The cursor is reset:
 
 The console API accepts:
 
-    origin_color_t
+    orixin_color_t
 
 Color definitions are provided by:
 
-    include/origin/video/color/framebuffer_color.h
+    include/orixin/video/color/framebuffer_color.h
 
 Logical colors are converted to framebuffer-specific `uint32_t` values
 using:
@@ -249,15 +249,15 @@ The console API depends on the framebuffer interface for rendering.
 
 Console:
 
-    include/origin/console/console.h
+    include/orixin/console/console.h
 
 Framebuffer:
 
-    include/origin/video/framebuffer.h
+    include/orixin/video/framebuffer.h
 
 Color definitions:
 
-    include/origin/video/color/framebuffer_color.h
+    include/orixin/video/color/framebuffer_color.h
 
 
 ## 8. API Usage
@@ -267,23 +267,23 @@ Example:
     console_init();
 
     console_writeLine(
-        "ORIGIN OS\n",
-        ORIGIN_COLOR_WHITE
+        "ORIXIN OS\n",
+        ORIXIN_COLOR_WHITE
     );
 
     console_writeLine(
         "Status: READY\n",
-        ORIGIN_COLOR_GREEN
+        ORIXIN_COLOR_GREEN
     );
 
 Example heading:
 
     console_headLine(
-        "Welcome to ORIGIN OS",
+        "Welcome to ORIXIN OS",
         40,
         40,
         3,
-        ORIGIN_COLOR_WHITE
+        ORIXIN_COLOR_WHITE
     );
 
 Example clear:
