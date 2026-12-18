@@ -26,7 +26,7 @@ It does not modify memory descriptors or allocate physical pages.
 
 Call `orixin_test_dump_memory_map()` after validating the boot information.
 
-The kernel currently calls this diagnostic after `orixin_memory_map_init()` has
+The kernel currently calls this diagnostic after `orixin_memory_init()` has
 validated and imported the bootloader map. The diagnostic itself is read-only
 and iterates the original descriptor buffer retained in `ORIXIN_BOOT_INFO`.
 
