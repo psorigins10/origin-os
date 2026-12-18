@@ -1,6 +1,6 @@
 # Security policy
 
-ORIGIN OS is an experimental operating-system project. It is not intended for
+ORIXIN OS is an experimental operating-system project. It is not intended for
 production or for storing sensitive data.
 
 ## Reporting a vulnerability

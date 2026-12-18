@@ -1,12 +1,12 @@
 # Code of Conduct
 
-## ORIGIN OS
+## ORIXIN OS
 
 ### Our Pledge
 
-We, as contributors, maintainers, and members of the ORIGIN OS community, pledge to make participation in our project a respectful, welcoming, inclusive, and harassment-free experience for everyone.
+We, as contributors, maintainers, and members of the ORIXIN OS community, pledge to make participation in our project a respectful, welcoming, inclusive, and harassment-free experience for everyone.
 
-ORIGIN OS is built through curiosity, collaboration, engineering, and the shared passion for technology. We value people regardless of their experience level, background, identity, or technical expertise.
+ORIXIN OS is built through curiosity, collaboration, engineering, and the shared passion for technology. We value people regardless of their experience level, background, identity, or technical expertise.
 
 We are committed to creating an environment where people can contribute, learn, exchange ideas, and improve together.
 
@@ -19,7 +19,7 @@ Examples of behavior that contributes to a positive environment include:
 - Providing constructive feedback and accepting criticism professionally.
 - Respecting different technical opinions and approaches.
 - Taking responsibility for mistakes and learning from them.
-- Prioritizing the quality, reliability, and improvement of ORIGIN OS.
+- Prioritizing the quality, reliability, and improvement of ORIXIN OS.
 - Helping newcomers understand the project's architecture and development practices.
 - Focusing discussions on technical problems rather than personal disagreements.
 
@@ -42,17 +42,17 @@ They have the right and responsibility to remove, edit, or reject contributions,
 
 ### Scope
 
-This Code of Conduct applies to all ORIGIN OS project spaces, including:
+This Code of Conduct applies to all ORIXIN OS project spaces, including:
 
 - GitHub repositories and discussions.
 - Issues and pull requests.
 - Code reviews and commit discussions.
 - Project-related communication channels.
-- Public interactions where an individual is representing ORIGIN OS or its community.
+- Public interactions where an individual is representing ORIXIN OS or its community.
 
 ### Reporting Violations
 
-If you experience or witness unacceptable behavior, please report it to the ORIGIN OS project maintainers.
+If you experience or witness unacceptable behavior, please report it to the ORIXIN OS project maintainers.
 
 You can do so through the repository's contact channels or by contacting the maintainers directly.
 
@@ -68,13 +68,13 @@ Depending on the severity and circumstances of a violation, maintainers may take
 2. A formal warning and request to stop the behavior.
 3. Temporary restriction from project discussions or contributions.
 4. Removal of inappropriate content or contributions.
-5. Temporary or permanent exclusion from the ORIGIN OS community.
+5. Temporary or permanent exclusion from the ORIXIN OS community.
 
 Maintainers will consider the nature, severity, and context of each incident when determining an appropriate response.
 
 ### Our Commitment
 
-ORIGIN OS is more than a collection of source files. It is a collaborative engineering effort built on experimentation, learning, and continuous improvement.
+ORIXIN OS is more than a collection of source files. It is a collaborative engineering effort built on experimentation, learning, and continuous improvement.
 
 We believe that good engineering requires both technical excellence and mutual respect.
 
@@ -82,4 +82,4 @@ We believe that good engineering requires both technical excellence and mutual r
 
 ---
 
-This Code of Conduct is inspired by the [Contributor Covenant](https://www.contributor-covenant.org/), with adaptations for the ORIGIN OS project.
+This Code of Conduct is inspired by the [Contributor Covenant](https://www.contributor-covenant.org/), with adaptations for the ORIXIN OS project.

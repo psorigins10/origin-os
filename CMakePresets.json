@@ -13,10 +13,10 @@
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "ORIGIN_LOG_PRESET": "default",
-        "ORIGIN_LOG_SINKS": "both",
-        "ORIGIN_LOG_CHANNELS": "",
-        "ORIGIN_LOG_LEVEL": ""
+        "ORIXIN_LOG_PRESET": "default",
+        "ORIXIN_LOG_SINKS": "both",
+        "ORIXIN_LOG_CHANNELS": "",
+        "ORIXIN_LOG_LEVEL": ""
       }
     },
     {
@@ -25,8 +25,8 @@
       "description": "No debug logs (banner and errors only). Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "quiet",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "quiet",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -35,8 +35,8 @@
       "description": "No debug logs (banner and errors only). Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "quiet",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "quiet",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -45,18 +45,18 @@
       "description": "No debug logs (banner and errors only). Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "quiet",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "quiet",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
       "name": "default",
-      "displayName": "ORIGIN OS (Ninja, Debug) - default logs",
+      "displayName": "ORIXIN OS (Ninja, Debug) - default logs",
       "description": "Configure the UEFI bootloader and x86-64 ELF kernel with Ninja. Everyday logs on framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "default",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "default",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -65,8 +65,8 @@
       "description": "Everyday: init summary, key/mouse events. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "default",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "default",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -75,8 +75,8 @@
       "description": "Everyday: init summary, key/mouse events. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "default",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "default",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -85,8 +85,8 @@
       "description": "Whole boot sequence, every subsystem. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "boot",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "boot",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -95,8 +95,8 @@
       "description": "Whole boot sequence, every subsystem. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "boot",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "boot",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -105,8 +105,8 @@
       "description": "Whole boot sequence, every subsystem. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "boot",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "boot",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -115,8 +115,8 @@
       "description": "UEFI memory map, one line per descriptor. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "memory",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "memory",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -125,8 +125,8 @@
       "description": "UEFI memory map, one line per descriptor. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "memory",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "memory",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -135,8 +135,8 @@
       "description": "UEFI memory map, one line per descriptor. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "memory",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "memory",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -145,8 +145,8 @@
       "description": "GDT / TSS / IDT setup. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "cpu",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "cpu",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -155,8 +155,8 @@
       "description": "GDT / TSS / IDT setup. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "cpu",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "cpu",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -165,8 +165,8 @@
       "description": "GDT / TSS / IDT setup. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "cpu",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "cpu",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -175,8 +175,8 @@
       "description": "PIC remap, IRQ registration, PIT uptime. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "interrupts",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "interrupts",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -185,8 +185,8 @@
       "description": "PIC remap, IRQ registration, PIT uptime. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "interrupts",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "interrupts",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -195,8 +195,8 @@
       "description": "PIC remap, IRQ registration, PIT uptime. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "interrupts",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "interrupts",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -205,8 +205,8 @@
       "description": "Keyboard + mouse events (keys, buttons, wheel). Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "input",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "input",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -215,8 +215,8 @@
       "description": "Keyboard + mouse events (keys, buttons, wheel). Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "input",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "input",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -225,8 +225,8 @@
       "description": "Keyboard + mouse events (keys, buttons, wheel). Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "input",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "input",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -235,8 +235,8 @@
       "description": "Keyboard only, down to raw scancodes. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "keyboard",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "keyboard",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -245,8 +245,8 @@
       "description": "Keyboard only, down to raw scancodes. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "keyboard",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "keyboard",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -255,8 +255,8 @@
       "description": "Keyboard only, down to raw scancodes. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "keyboard",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "keyboard",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -265,8 +265,8 @@
       "description": "Mouse only, down to raw packets and motion. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "mouse",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "mouse",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -275,8 +275,8 @@
       "description": "Mouse only, down to raw packets and motion. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "mouse",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "mouse",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -285,8 +285,8 @@
       "description": "Mouse only, down to raw packets and motion. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "mouse",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "mouse",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -295,8 +295,8 @@
       "description": "Framebuffer and text console. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "video",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "video",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -305,8 +305,8 @@
       "description": "Framebuffer and text console. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "video",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "video",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -315,8 +315,8 @@
       "description": "Framebuffer and text console. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "video",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "video",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -325,8 +325,8 @@
       "description": "All drivers: IRQ, PIT, PS/2, keyboard, mouse, serial. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "drivers",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "drivers",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -335,8 +335,8 @@
       "description": "All drivers: IRQ, PIT, PS/2, keyboard, mouse, serial. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "drivers",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "drivers",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -345,8 +345,8 @@
       "description": "All drivers: IRQ, PIT, PS/2, keyboard, mouse, serial. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "drivers",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "drivers",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -355,8 +355,8 @@
       "description": "Every channel at DEBUG. Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "full",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "full",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -365,8 +365,8 @@
       "description": "Every channel at DEBUG. Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "full",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "full",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -375,8 +375,8 @@
       "description": "Every channel at DEBUG. Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "full",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "full",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     },
     {
@@ -385,8 +385,8 @@
       "description": "Every channel at TRACE (very noisy). Output: framebuffer + serial.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "trace",
-        "ORIGIN_LOG_SINKS": "both"
+        "ORIXIN_LOG_PRESET": "trace",
+        "ORIXIN_LOG_SINKS": "both"
       }
     },
     {
@@ -395,8 +395,8 @@
       "description": "Every channel at TRACE (very noisy). Output: framebuffer only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "trace",
-        "ORIGIN_LOG_SINKS": "screen"
+        "ORIXIN_LOG_PRESET": "trace",
+        "ORIXIN_LOG_SINKS": "screen"
       }
     },
     {
@@ -405,8 +405,8 @@
       "description": "Every channel at TRACE (very noisy). Output: serial only.",
       "inherits": "base",
       "cacheVariables": {
-        "ORIGIN_LOG_PRESET": "trace",
-        "ORIGIN_LOG_SINKS": "serial"
+        "ORIXIN_LOG_PRESET": "trace",
+        "ORIXIN_LOG_SINKS": "serial"
       }
     }
   ],

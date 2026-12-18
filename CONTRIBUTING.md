@@ -1,6 +1,6 @@
-# Contributing to ORIGIN OS
+# Contributing to ORIXIN OS
 
-Thank you for considering a contribution. ORIGIN OS is an early-stage systems project, and careful reviews, reproducible bug reports, documentation, and hardware testing are as valuable as new kernel code.
+Thank you for considering a contribution. ORIXIN OS is an early-stage systems project, and careful reviews, reproducible bug reports, documentation, and hardware testing are as valuable as new kernel code.
 
 ## Before you start
 

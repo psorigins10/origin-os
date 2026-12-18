@@ -1,6 +1,6 @@
-# ORIGIN OS
+# ORIXIN OS
 
-**ORIGIN OS** is an experimental, open-source operating system being developed
+**ORIXIN OS** is an experimental, open-source operating system being developed
 from the ground up. The current implementation targets x86-64 UEFI systems and
 focuses on establishing a small, understandable kernel foundation.
 
@@ -42,7 +42,7 @@ EFI/BOOT/BOOTX64.EFI
 UEFI bootloader
     |-- discover boot device and load kernel ELF
     |-- collect framebuffer and memory-map information
-    |-- populate ORIGIN_BOOT_INFO
+    |-- populate ORIXIN_BOOT_INFO
     |-- request ExitBootServices()
     |
     v
@@ -87,11 +87,11 @@ tested with the available toolchain.
 
 ### Kernel boot
 
-![ORIGIN OS kernel boot](docs/screenshots/BootIntoKernel.png)
+![ORIXIN OS kernel boot](docs/screenshots/BootIntoKernel.png)
 
 ### Firmware memory map
 
-![ORIGIN OS memory map](docs/screenshots/MemoryMap.png)
+![ORIXIN OS memory map](docs/screenshots/MemoryMap.png)
 
 ### Physical-machine boot demonstration
 
@@ -99,7 +99,7 @@ tested with the available toolchain.
 > To see the latest boot flow we recommend you to build the project yourself
 > ***OR*** wait for the documentation updates.
 
-![ORIGIN OS physical-machine boot demonstration](docs/screenshots/clips/ORIGIN-OS_PM_Boot_1_.webp)
+![ORIXIN OS physical-machine boot demonstration](docs/screenshots/clips/ORIXIN-OS_PM_Boot_1_.webp)
 
 ## Development achievements
 

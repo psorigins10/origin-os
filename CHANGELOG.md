@@ -10,7 +10,7 @@ promise.
 
 - New boot menu: a minimal centered design with a short fade-in, a gliding
   highlight, a per-entry description and a quiet footer. Entries are Boot
-  ORIGIN OS, Boot ORIGIN OS - Debug Mode, Restart, Shutdown, Firmware Setup
+  ORIXIN OS, Boot ORIXIN OS - Debug Mode, Restart, Shutdown, Firmware Setup
   and discovered boot options. Drawing uses damage regions on top of the
   existing back buffer and diff flush, animation is driven by a calibrated
   clock, and the loop sleeps on key/timer events instead of polling. See

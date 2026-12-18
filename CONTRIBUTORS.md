@@ -6,13 +6,13 @@ Contributions of any kind are appreciated, including code, bug reports, document
 
 ## Project Creator
 
-- **[PSOrigins](https://github.com/psorigins10/)** — Original author and kernel developer
+- **[PSOrixins](https://github.com/psorixins10/)** — Original author and kernel developer
 
 ## Contributors
 
 | Name | Contribution |
 |---|---|
-| [PSOrigins](https://github.com/psorigins10/) | Kernel development, architecture, boot process, and hardware testing |
+| [PSOrixins](https://github.com/psorixins10/) | Kernel development, architecture, boot process, and hardware testing |
 
 ## How to Contribute
 

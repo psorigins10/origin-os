@@ -1,10 +1,10 @@
-ORIGIN OS - AI AND LLM CONTRIBUTION POLICY
+ORIXIN OS - AI AND LLM CONTRIBUTION POLICY
 ===========================================
 
 1. PURPOSE
 ----------
 
-ORIGIN OS permits the use of Artificial Intelligence (AI) and Large
+ORIXIN OS permits the use of Artificial Intelligence (AI) and Large
 Language Models (LLMs) as tools for software development, debugging,
 testing, research, and technical documentation.
 
@@ -53,7 +53,7 @@ The contributor MUST:
 - Review the complete AI-generated output.
 - Verify technical accuracy and correctness.
 - Check for security vulnerabilities and unsafe behavior.
-- Check compatibility with the existing ORIGIN OS architecture.
+- Check compatibility with the existing ORIXIN OS architecture.
 - Verify licensing and attribution requirements.
 - Perform relevant tests where applicable.
 
@@ -111,6 +111,6 @@ material may result in a contribution being rejected.
 
 AI IS A DEVELOPMENT TOOL, NOT A SUBSTITUTE FOR HUMAN ENGINEERING.
 
-ORIGIN OS welcomes responsible AI-assisted contributions, provided
+ORIXIN OS welcomes responsible AI-assisted contributions, provided
 that every contribution is understood, reviewed, verified, and
 properly disclosed by the human contributor.
