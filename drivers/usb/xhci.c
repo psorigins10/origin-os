@@ -1,5 +1,5 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -13,11 +13,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "origin/arch/x86_64/port_io.h"
-#include "origin/drivers/input/keyboard.h"
-#include "origin/drivers/input/mouse.h"
-#include "origin/drivers/usb/xhci.h"
-#include "origin/log/log.h"
+#include "orixin/arch/x86_64/port_io.h"
+#include "orixin/drivers/input/keyboard.h"
+#include "orixin/drivers/input/mouse.h"
+#include "orixin/drivers/usb/xhci.h"
+#include "orixin/log/log.h"
 
 #define MAX_CONTROLLERS     2U
 #define MAX_DEVICES         6U

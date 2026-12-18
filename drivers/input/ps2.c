@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,11 +16,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "origin/arch/x86_64/port_io.h"
-#include "origin/drivers/input/keyboard.h"
-#include "origin/drivers/input/mouse.h"
-#include "origin/drivers/input/ps2.h"
-#include "origin/log/log.h"
+#include "orixin/arch/x86_64/port_io.h"
+#include "orixin/drivers/input/keyboard.h"
+#include "orixin/drivers/input/mouse.h"
+#include "orixin/drivers/input/ps2.h"
+#include "orixin/log/log.h"
 
 #define PS2_DATA_PORT       0x60
 #define PS2_STATUS_PORT     0x64
@@ -56,7 +56,7 @@ static bool aux_present;
 
 static bool wait_input_clear(void)
 {
-    for (uint32_t i = 0; i < ORIGIN_PS2_TIMEOUT_NORMAL; ++i)
+    for (uint32_t i = 0; i < ORIXIN_PS2_TIMEOUT_NORMAL; ++i)
     {
         if ((inb(PS2_STATUS_PORT) & PS2_STATUS_INPUT_FULL) == 0)
             return true;
@@ -86,7 +86,7 @@ static bool write_data(uint8_t data)
 static bool read_config(uint8_t *config)
 {
     return write_command(PS2_CMD_READ_CONFIG) &&
-           ps2_read_data(config, ORIGIN_PS2_TIMEOUT_NORMAL);
+           ps2_read_data(config, ORIXIN_PS2_TIMEOUT_NORMAL);
 }
 
 static bool write_config(uint8_t config)

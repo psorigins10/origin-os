@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -17,17 +17,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "origin/console/console.h"
-#include "origin/drivers/input/mouse.h"
-#include "origin/drivers/input/ps2.h"
-#include "origin/log/log.h"
+#include "orixin/console/console.h"
+#include "orixin/drivers/input/mouse.h"
+#include "orixin/drivers/input/ps2.h"
+#include "orixin/log/log.h"
 
 /*
  * Mouse logging goes to the "mouse" log component: button changes are INFO, wheel steps are DEBUG, and pointer
  * motion plus raw packets are TRACE.
  */
 
-#define ORIGIN_MOUSE_SCROLL_LINES 3
+#define ORIXIN_MOUSE_SCROLL_LINES 3
 
 /* Mouse commands. */
 #define MOUSE_CMD_RESET         0xFF
@@ -47,7 +47,7 @@
 #define MOUSE_ID_WHEEL          3
 #define MOUSE_ID_FIVE_BUTTON    4
 
-static ORIGIN_MOUSE_STATE state;
+static ORIXIN_MOUSE_STATE state;
 static uint32_t bound_width;
 static uint32_t bound_height;
 
@@ -67,7 +67,7 @@ static bool aux_command(uint8_t command)
         if (!ps2_write_aux(command))
             return false;
 
-        if (!ps2_read_data(&response, ORIGIN_PS2_TIMEOUT_NORMAL))
+        if (!ps2_read_data(&response, ORIXIN_PS2_TIMEOUT_NORMAL))
             return false;
 
         if (response == MOUSE_RESPONSE_ACK)
@@ -88,7 +88,7 @@ static bool set_sample_rate(uint8_t rate)
 static bool read_device_id(uint8_t *id)
 {
     return aux_command(MOUSE_CMD_GET_ID) &&
-           ps2_read_data(id, ORIGIN_PS2_TIMEOUT_NORMAL);
+           ps2_read_data(id, ORIXIN_PS2_TIMEOUT_NORMAL);
 }
 
 /*
@@ -151,8 +151,8 @@ bool mouse_init(uint32_t screen_width, uint32_t screen_height)
     }
 
     /* Self-test result (0xAA) and device ID (0x00) follow the ACK. */
-    (void)ps2_read_data(&scratch, ORIGIN_PS2_TIMEOUT_RESET);
-    (void)ps2_read_data(&scratch, ORIGIN_PS2_TIMEOUT_NORMAL);
+    (void)ps2_read_data(&scratch, ORIXIN_PS2_TIMEOUT_RESET);
+    (void)ps2_read_data(&scratch, ORIXIN_PS2_TIMEOUT_NORMAL);
 
     if (!aux_command(MOUSE_CMD_SET_DEFAULTS))
         return false;
@@ -187,9 +187,9 @@ static int32_t clamp(int32_t value, uint32_t limit)
 static void log_buttons(void)
 {
     KLOG_INFO(MOUSE, "buttons %c%c%c x=%d y=%d",
-              (state.buttons & ORIGIN_MOUSE_BUTTON_LEFT)   ? 'L' : '-',
-              (state.buttons & ORIGIN_MOUSE_BUTTON_MIDDLE) ? 'M' : '-',
-              (state.buttons & ORIGIN_MOUSE_BUTTON_RIGHT)  ? 'R' : '-',
+              (state.buttons & ORIXIN_MOUSE_BUTTON_LEFT)   ? 'L' : '-',
+              (state.buttons & ORIXIN_MOUSE_BUTTON_MIDDLE) ? 'M' : '-',
+              (state.buttons & ORIXIN_MOUSE_BUTTON_RIGHT)  ? 'R' : '-',
               (int)state.x, (int)state.y);
 }
 
@@ -209,7 +209,7 @@ void mouse_apply(int32_t dx, int32_t dy, int32_t wheel, uint8_t buttons)
     if (wheel != 0)
     {
         state.wheel += wheel;
-        console_scroll(wheel * ORIGIN_MOUSE_SCROLL_LINES);
+        console_scroll(wheel * ORIXIN_MOUSE_SCROLL_LINES);
 
         KLOG_DEBUG(MOUSE, "wheel %s by %d (total %d)",
                    wheel > 0 ? "up" : "down",
@@ -267,10 +267,10 @@ static void process_packet(void)
             wheel_delta = -wheel;
 
             if ((packet[3] & 0x10U) != 0)
-                buttons |= ORIGIN_MOUSE_BUTTON_BACK;
+                buttons |= ORIXIN_MOUSE_BUTTON_BACK;
 
             if ((packet[3] & 0x20U) != 0)
-                buttons |= ORIGIN_MOUSE_BUTTON_FORWARD;
+                buttons |= ORIXIN_MOUSE_BUTTON_FORWARD;
         }
         else
         {
@@ -304,7 +304,7 @@ void mouse_handle_byte(uint8_t byte)
     process_packet();
 }
 
-void mouse_get_state(ORIGIN_MOUSE_STATE *out)
+void mouse_get_state(ORIXIN_MOUSE_STATE *out)
 {
     if (out == NULL)
         return;

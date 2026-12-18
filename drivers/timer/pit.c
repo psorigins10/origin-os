@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -15,10 +15,10 @@
 
 #include <stdint.h>
 
-#include "origin/arch/x86_64/idt/irq.h"
-#include "origin/arch/x86_64/port_io.h"
-#include "origin/drivers/timer/pit.h"
-#include "origin/log/log.h"
+#include "orixin/arch/x86_64/idt/irq.h"
+#include "orixin/arch/x86_64/port_io.h"
+#include "orixin/drivers/timer/pit.h"
+#include "orixin/log/log.h"
 
 #define PIT_CHANNEL0_DATA   0x40
 #define PIT_COMMAND         0x43

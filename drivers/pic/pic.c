@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,9 +16,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "origin/arch/x86_64/port_io.h"
-#include "origin/drivers/pic/pic.h"
-#include "origin/log/log.h"
+#include "orixin/arch/x86_64/port_io.h"
+#include "orixin/drivers/pic/pic.h"
+#include "orixin/log/log.h"
 
 #define PIC1_COMMAND 0x20
 #define PIC1_DATA    0x21
@@ -52,9 +52,9 @@ void pic_remap(void)
     pic_io_wait();
 
     /* ICW2: vector offsets. */
-    outb(PIC1_DATA, (uint8_t)ORIGIN_PIC_VECTOR_BASE);
+    outb(PIC1_DATA, (uint8_t)ORIXIN_PIC_VECTOR_BASE);
     pic_io_wait();
-    outb(PIC2_DATA, (uint8_t)(ORIGIN_PIC_VECTOR_BASE + 8U));
+    outb(PIC2_DATA, (uint8_t)(ORIXIN_PIC_VECTOR_BASE + 8U));
     pic_io_wait();
 
     /* ICW3: the slave is wired to master IRQ 2. */
@@ -75,13 +75,13 @@ void pic_remap(void)
 
     KLOG_DEBUG(IRQ, "PIC remapped: IRQ 0-7 -> vectors %u-%u, "
                     "IRQ 8-15 -> vectors %u-%u, all lines masked",
-               ORIGIN_PIC_VECTOR_BASE, ORIGIN_PIC_VECTOR_BASE + 7U,
-               ORIGIN_PIC_VECTOR_BASE + 8U, ORIGIN_PIC_VECTOR_BASE + 15U);
+               ORIXIN_PIC_VECTOR_BASE, ORIXIN_PIC_VECTOR_BASE + 7U,
+               ORIXIN_PIC_VECTOR_BASE + 8U, ORIXIN_PIC_VECTOR_BASE + 15U);
 }
 
 void pic_mask(uint8_t irq)
 {
-    if (irq >= ORIGIN_PIC_IRQ_COUNT)
+    if (irq >= ORIXIN_PIC_IRQ_COUNT)
         return;
 
     if (irq < 8)
@@ -96,7 +96,7 @@ void pic_mask(uint8_t irq)
 
 void pic_unmask(uint8_t irq)
 {
-    if (irq >= ORIGIN_PIC_IRQ_COUNT)
+    if (irq >= ORIXIN_PIC_IRQ_COUNT)
         return;
 
     if (irq < 8)

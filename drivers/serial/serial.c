@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -13,8 +13,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "origin/drivers/serial/serial.h"
-#include "origin/arch/x86_64/port_io.h"
+#include "orixin/drivers/serial/serial.h"
+#include "orixin/arch/x86_64/port_io.h"
 
 /*
  * COM1 is the conventional first PC UART.

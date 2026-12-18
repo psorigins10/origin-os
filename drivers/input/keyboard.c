@@ -1,11 +1,11 @@
 /*
- * ORIGIN OS
+ * ORIXIN OS
  * x86-64 Operating System
  *
- * Copyright (c) 2026 ORIGIN OS Contributors
+ * Copyright (c) 2026 ORIXIN OS Contributors
  *
- * Author:     Parav Sharma (PSOrigins)
- * Contact:    psorigins10@gmail.com
+ * Author:     Parav Sharma (PSOrixins)
+ * Contact:    psorixins@gmail.com
  *
  * Licensed under the Apache License, Version 2.0.
  * See the LICENSE file in the project root for details.
@@ -16,10 +16,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "origin/console/console.h"
-#include "origin/drivers/input/keyboard.h"
-#include "origin/drivers/input/ps2.h"
-#include "origin/log/log.h"
+#include "orixin/console/console.h"
+#include "orixin/drivers/input/keyboard.h"
+#include "orixin/drivers/input/ps2.h"
+#include "orixin/log/log.h"
 
 /*
  * Keyboard logging goes to the "keyboard" log component: decoded key
@@ -124,7 +124,7 @@ bool keyboard_init(void)
         if (!ps2_write_kbd(KBD_CMD_ENABLE_SCAN))
             continue;
 
-        if (ps2_read_data(&response, ORIGIN_PS2_TIMEOUT_NORMAL) &&
+        if (ps2_read_data(&response, ORIXIN_PS2_TIMEOUT_NORMAL) &&
             response == KBD_RESPONSE_ACK)
         {
             KLOG_INFO(KBD, "PS/2 keyboard scanning enabled");
